@@ -1,0 +1,365 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces", ui-serif, Georgia, Cambria, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :not(.paper-a4):not(.paper-letter) > h1,
+  :not(.paper-a4):not(.paper-letter) > h2,
+  :not(.paper-a4):not(.paper-letter) > h3 {
+    font-weight: 700;
+  }
+
+  body button,
+  body label {
+    font-weight: 600;
+  }
+}
+
+/* Custom subtle scrollbars for editor & drafting desk */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.14);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 24, 27, 0.28);
+}
+
+/* True-proportion paper dimensions at 96dpi */
+.paper-a4,
+.paper-letter {
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.paper-a4 {
+  width: 794px;
+  min-height: 1123px;
+}
+
+.paper-letter {
+  width: 816px;
+  min-height: 1056px;
+}
+
+/* Subtle architectural drafting mat for the preview desk */
+.preview-drafting-mat {
+  background-color: #efeee9;
+  background-image: radial-gradient(rgba(24, 24, 27, 0.065) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Selectable CV Font Families */
+.cv-font-arial {
+  font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+}
+.cv-font-calibri {
+  font-family: Calibri, Candara, Segoe, "Segoe UI", Optima, Arial, sans-serif;
+}
+.cv-font-courier {
+  font-family: "Courier New", Courier, "IBM Plex Mono", monospace;
+}
+.cv-font-dejavu {
+  font-family: "DejaVu Sans", Verdana, Geneva, sans-serif;
+}
+.cv-font-garamond {
+  font-family: Garamond, "EB Garamond", "Palatino Linotype", Georgia, serif;
+}
+.cv-font-georgia {
+  font-family: Georgia, "Times New Roman", serif;
+}
+.cv-font-helvetica {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+.cv-font-lato {
+  font-family: "Lato", ui-sans-serif, system-ui, sans-serif;
+}
+.cv-font-notosans {
+  font-family: "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+}
+.cv-font-notoserif {
+  font-family: "Noto Serif", Georgia, serif;
+}
+.cv-font-poppins {
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+.cv-font-times {
+  font-family: "Times New Roman", Times, Georgia, serif;
+}
+.cv-font-trebuchet {
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+.cv-font-jakarta {
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+.cv-font-fraunces {
+  font-family: "Fraunces", Georgia, serif;
+}
+.cv-font-mono {
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+/* Rainbow color-wheel button for expanded accent palette */
+.cv-color-wheel {
+  background: conic-gradient(
+    #ef4444,
+    #f59e0b,
+    #10b981,
+    #06b6d4,
+    #3b82f6,
+    #8b5cf6,
+    #ec4899,
+    #ef4444
+  );
+}
+
+/* Signature Typography Modes */
+.sig-font-serif {
+  font-family: "Fraunces", Georgia, serif;
+  font-style: italic;
+}
+.sig-font-script {
+  font-family: "Dancing Script", "Snell Roundhand", "Brush Script MT", Georgia, cursive;
+}
+.sig-font-editorial {
+  font-family: Garamond, "Noto Serif", Georgia, serif;
+  letter-spacing: 0.08em;
+}
+
+/* Subtle Archival Paper Background Patterns */
+.cv-pattern-none {
+  background-image: none;
+}
+
+.cv-pattern-dots {
+  background-image: radial-gradient(rgba(24, 24, 27, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.cv-pattern-diagonal {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(24, 24, 27, 0.04) 0px,
+    rgba(24, 24, 27, 0.04) 1px,
+    transparent 1px,
+    transparent 12px
+  );
+}
+
+.cv-pattern-waves-top {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='180' viewBox='0 0 400 180'%3E%3Cpath d='M0 40 Q100 10 200 40 T400 40' fill='none' stroke='%2318181b' stroke-opacity='0.06' stroke-width='1'/%3E%3Cpath d='M0 64 Q100 34 200 64 T400 64' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M0 88 Q100 58 200 88 T400 88' fill='none' stroke='%2318181b' stroke-opacity='0.04' stroke-width='1'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: top center;
+}
+
+.cv-pattern-waves-side {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cpath d='M0 40 C60 80 140 0 220 40' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M0 100 C60 140 140 60 220 100' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpath d='M0 160 C60 200 140 120 220 160' fill='none' stroke='%2318181b' stroke-opacity='0.04' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+.cv-pattern-arcs {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Ccircle cx='260' cy='0' r='90' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='1'/%3E%3Ccircle cx='260' cy='0' r='145' fill='none' stroke='%2318181b' stroke-opacity='0.045' stroke-width='1'/%3E%3Ccircle cx='260' cy='0' r='200' fill='none' stroke='%2318181b' stroke-opacity='0.04' stroke-width='1'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: top right;
+}
+
+.cv-pattern-geo {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpolygon points='40,12 58,42 22,42' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='1'/%3E%3Cpolygon points='14,58 26,74 2,74' fill='none' stroke='%2318181b' stroke-opacity='0.04' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 80px 80px;
+}
+
+.cv-pattern-constellation {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M18 24 L64 42 L96 18 M64 42 L46 92 L98 84' fill='none' stroke='%2318181b' stroke-opacity='0.05' stroke-width='0.9'/%3E%3Ccircle cx='18' cy='24' r='1.6' fill='%2318181b' fill-opacity='0.1'/%3E%3Ccircle cx='64' cy='42' r='1.6' fill='%2318181b' fill-opacity='0.1'/%3E%3Ccircle cx='96' cy='18' r='1.6' fill='%2318181b' fill-opacity='0.1'/%3E%3Ccircle cx='46' cy='92' r='1.6' fill='%2318181b' fill-opacity='0.1'/%3E%3Ccircle cx='98' cy='84' r='1.6' fill='%2318181b' fill-opacity='0.1'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* Miniature thumbnail scaling for gallery and document cards */
+.mini-paper-frame {
+  width: 240px;
+  height: 339px;
+  overflow: hidden;
+  position: relative;
+}
+
+.mini-paper-scale {
+  transform: scale(0.302);
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+.compact-paper-frame {
+  width: 158px;
+  height: 224px;
+  overflow: hidden;
+  position: relative;
+}
+
+.compact-paper-scale {
+  transform: scale(0.199);
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Crisp Vector Print-to-PDF Output */
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    min-height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    transform: none !important;
+  }
+
+  .cv-entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .cv-section-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Bold, Smooth Home Landing Surface & Motion Utilities */
+:root {
+  --sweeto-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sweeto-ease {
+  transition-timing-function: var(--sweeto-ease);
+}
+
+.sweeto-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 36, 77, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 36, 77, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+}
+
+.sweeto-dark-grid {
+  background-image:
+    linear-gradient(to right, rgba(147, 197, 253, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(147, 197, 253, 0.07) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+@keyframes sweeto-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sweeto-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sweeto-float-slow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes sweeto-slide-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-sweeto-fade-up {
+  animation: sweeto-fade-up 0.75s var(--sweeto-ease) both;
+}
+
+.animate-sweeto-dropdown {
+  animation: sweeto-dropdown-in 0.22s var(--sweeto-ease) both;
+}
+
+.animate-sweeto-float {
+  animation: sweeto-float-slow 6.5s ease-in-out infinite;
+}
+
+.animate-sweeto-progress {
+  transform-origin: left center;
+  animation: sweeto-slide-progress 4.2s linear forwards;
+}

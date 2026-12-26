@@ -1,0 +1,6 @@
+{
+  "name": "Vellum",
+  "description": "Editorial CV document creator with live A4 and US Letter preview, curated typographic templates, multi-document drafts, and print-ready PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
