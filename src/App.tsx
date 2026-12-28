@@ -61,8 +61,6 @@ import {
   createBlankCoverLetter,
   createBlankDocument,
   createId,
-  STARTER_COVER_LETTERS,
-  STARTER_DOCUMENTS,
   TEMPLATE_CATALOG,
 } from './data/presets';
 import {
@@ -201,37 +199,53 @@ function loadUserDefaults(userId: string): ProfileDefaults {
   return EMPTY_PROFILE_DEFAULTS;
 }
 
+function isUntouchedStarterDocument(doc: CVDocument): boolean {
+  if (!doc || !doc.personal) return false;
+  if (doc.id === 'cv_untitled_fresh' && doc.personal.email === 'clara@lindholm.studio') {
+    return true;
+  }
+  if (doc.id === 'cv_marcus_vance' && doc.personal.email === 'marcus.vance@protonmail.com') {
+    return true;
+  }
+  return false;
+}
+
+function isUntouchedStarterLetter(letter: CoverLetterDocument): boolean {
+  if (!letter || !letter.personal) return false;
+  return letter.id === 'ltr_clara_nordic' && letter.personal.email === 'clara@lindholm.studio';
+}
+
 function loadUserDocuments(userId: string, isBrandNew = false): CVDocument[] {
   if (isBrandNew) {
-    const initialLocale = loadUserLocale(userId);
-    return [createBlankDocument(initialLocale, STRINGS[initialLocale].untitledCv)];
+    return [];
   }
   try {
     const raw = localStorage.getItem(getUserStorageKeys(userId).docs);
-    if (!raw) return STARTER_DOCUMENTS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (
-      Array.isArray(parsed) &&
-      parsed.length > 0 &&
-      parsed[0]?.personal &&
-      'firstName' in parsed[0].personal
-    ) {
-      return parsed;
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (d): d is CVDocument =>
+          Boolean(d?.personal) &&
+          'firstName' in d.personal &&
+          !isUntouchedStarterDocument(d)
+      );
     }
   } catch {
-    // Fallback to starter documents
+    // Fallback to empty personal workspace
   }
-  return STARTER_DOCUMENTS;
+  return [];
 }
 
 function loadUserActiveDocId(userId: string, fallbackDocs: CVDocument[]): string {
+  if (fallbackDocs.length === 0) return '';
   try {
     const saved = localStorage.getItem(getUserStorageKeys(userId).activeDocId);
     if (saved && fallbackDocs.some((d) => d.id === saved)) return saved;
   } catch {
     // Ignore
   }
-  return fallbackDocs[0]?.id || STARTER_DOCUMENTS[0].id;
+  return fallbackDocs[0]?.id || '';
 }
 
 function loadUserLetters(userId: string, isBrandNew = false): CoverLetterDocument[] {
@@ -240,13 +254,17 @@ function loadUserLetters(userId: string, isBrandNew = false): CoverLetterDocumen
   }
   try {
     const raw = localStorage.getItem(getUserStorageKeys(userId).letters);
-    if (!raw) return STARTER_COVER_LETTERS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed;
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (l): l is CoverLetterDocument => Boolean(l) && !isUntouchedStarterLetter(l)
+      );
+    }
   } catch {
-    // Fallback
+    // Fallback to empty personal workspace
   }
-  return STARTER_COVER_LETTERS;
+  return [];
 }
 
 function loadUserActiveLetterId(userId: string, fallbackLetters: CoverLetterDocument[]): string {
@@ -503,26 +521,37 @@ export default function App() {
   }, [notificationsEnabled]);
 
   const s = STRINGS[locale];
+  const fallbackBlankDoc = useMemo(
+    () => createBlankDocument(locale, s.untitledCv),
+    [locale, s.untitledCv]
+  );
   const activeDoc =
-    documents.find((d) => d.id === activeDocId) || documents[0] || STARTER_DOCUMENTS[0];
-  const activeLetter =
-    letters.find((l) => l.id === activeLetterId) ||
-    letters[0] ||
-    createBlankCoverLetter(locale, activeDoc);
+    documents.find((d) => d.id === activeDocId) || documents[0] || fallbackBlankDoc;
+  const activeLetter = useMemo(
+    () =>
+      letters.find((l) => l.id === activeLetterId) ||
+      letters[0] ||
+      createBlankCoverLetter(locale, documents.length > 0 ? activeDoc : undefined),
+    [letters, activeLetterId, locale, documents.length, activeDoc]
+  );
 
   useEffect(() => {
+    if (documents.length === 0) {
+      if (activeDocId !== '') setActiveDocId('');
+      return;
+    }
     if (activeDoc && activeDoc.id !== activeDocId) {
       setActiveDocId(activeDoc.id);
     }
-  }, [activeDoc, activeDocId]);
+  }, [documents.length, activeDoc, activeDocId]);
 
   useEffect(() => {
     const keys = getUserStorageKeys(currentUserId);
     try {
       localStorage.setItem(keys.docs, JSON.stringify(documents));
-      localStorage.setItem(keys.activeDocId, activeDoc.id);
+      localStorage.setItem(keys.activeDocId, documents.length > 0 ? activeDoc.id : '');
       localStorage.setItem(keys.letters, JSON.stringify(letters));
-      localStorage.setItem(keys.activeLetterId, activeLetter?.id || '');
+      localStorage.setItem(keys.activeLetterId, letters.length > 0 ? activeLetter.id : '');
       localStorage.setItem(keys.templatesCache, JSON.stringify(localExtractedTemplates));
       localStorage.setItem(keys.defaults, JSON.stringify(profileDefaults));
       if (isLocaleManuallySet()) {
@@ -538,7 +567,7 @@ export default function App() {
     documents,
     activeDoc.id,
     letters,
-    activeLetter?.id,
+    activeLetter.id,
     localExtractedTemplates,
     profileDefaults,
     locale,
@@ -685,7 +714,14 @@ export default function App() {
     (updater: (prev: CVDocument) => CVDocument) => {
       setDocuments((prevDocs) => {
         const current = prevDocs.find((d) => d.id === activeDoc.id);
-        if (!current) return prevDocs;
+        if (!current) {
+          const created = {
+            ...updater(activeDoc),
+            updatedAt: new Date().toISOString(),
+          };
+          setActiveDocId(created.id);
+          return [created, ...prevDocs];
+        }
         const next = {
           ...updater(current),
           updatedAt: new Date().toISOString(),
@@ -695,7 +731,7 @@ export default function App() {
         return prevDocs.map((d) => (d.id === activeDoc.id ? next : d));
       });
     },
-    [activeDoc.id]
+    [activeDoc]
   );
 
   const updateActiveLetter = useCallback(
@@ -1071,15 +1107,14 @@ export default function App() {
       };
       setLocaleManuallySet(false);
       const deviceLocale = detectDeviceLocale();
-      const blankCv = createBlankDocument(deviceLocale, STRINGS[deviceLocale].untitledCv);
 
       setAccounts([freshGuest]);
       saveUserAccounts([freshGuest]);
       setActiveUserId(freshGuest.id);
       setCurrentUserId(freshGuest.id);
       setLocale(deviceLocale);
-      setDocuments([blankCv]);
-      setActiveDocId(blankCv.id);
+      setDocuments([]);
+      setActiveDocId('');
       setLetters([]);
       setActiveLetterId('');
       setLocalExtractedTemplates([]);
@@ -1191,17 +1226,29 @@ export default function App() {
           if (ws.locale === 'fr' || ws.locale === 'en') {
             setLocale(ws.locale);
           }
-          if (Array.isArray(ws.documents) && ws.documents.length > 0) {
-            setDocuments(ws.documents as CVDocument[]);
-            if (typeof ws.activeDocId === 'string' && ws.activeDocId) {
-              setActiveDocId(ws.activeDocId);
-            }
+          if (Array.isArray(ws.documents)) {
+            const cleanedDocs = (ws.documents as CVDocument[]).filter(
+              (d) => Boolean(d?.personal) && !isUntouchedStarterDocument(d)
+            );
+            setDocuments(cleanedDocs);
+            const nextDocId =
+              typeof ws.activeDocId === 'string' &&
+              cleanedDocs.some((d) => d.id === ws.activeDocId)
+                ? ws.activeDocId
+                : cleanedDocs[0]?.id || '';
+            setActiveDocId(nextDocId);
           }
-          if (Array.isArray(ws.letters) && ws.letters.length > 0) {
-            setLetters(ws.letters as CoverLetterDocument[]);
-            if (typeof ws.activeLetterId === 'string' && ws.activeLetterId) {
-              setActiveLetterId(ws.activeLetterId);
-            }
+          if (Array.isArray(ws.letters)) {
+            const cleanedLetters = (ws.letters as CoverLetterDocument[]).filter(
+              (l) => Boolean(l) && !isUntouchedStarterLetter(l)
+            );
+            setLetters(cleanedLetters);
+            const nextLetterId =
+              typeof ws.activeLetterId === 'string' &&
+              cleanedLetters.some((l) => l.id === ws.activeLetterId)
+                ? ws.activeLetterId
+                : cleanedLetters[0]?.id || '';
+            setActiveLetterId(nextLetterId);
           }
           if (Array.isArray(ws.localExtractedTemplates)) {
             setLocalExtractedTemplates(
@@ -1293,9 +1340,9 @@ export default function App() {
     const snapshot = {
       locale,
       documents,
-      activeDocId: activeDoc.id,
+      activeDocId: documents.length > 0 ? activeDoc.id : '',
       letters,
-      activeLetterId: activeLetter?.id || '',
+      activeLetterId: letters.length > 0 ? activeLetter.id : '',
       localExtractedTemplates,
       ownerTokensMap,
       profileDefaults,
@@ -1522,9 +1569,9 @@ export default function App() {
         {
           locale,
           documents,
-          activeDocId: activeDoc.id,
+          activeDocId: documents.length > 0 ? activeDoc.id : '',
           letters,
-          activeLetterId: activeLetter?.id || '',
+          activeLetterId: letters.length > 0 ? activeLetter.id : '',
           localExtractedTemplates,
           ownerTokensMap,
           profileDefaults,
@@ -1668,11 +1715,10 @@ export default function App() {
   };
 
   const handleDelete = (id: string) => {
-    if (documents.length <= 1) return;
     const nextDocs = documents.filter((d) => d.id !== id);
     setDocuments(nextDocs);
     if (activeDocId === id) {
-      setActiveDocId(nextDocs[0].id);
+      setActiveDocId(nextDocs[0]?.id || '');
       setPast([]);
       setFuture([]);
     }

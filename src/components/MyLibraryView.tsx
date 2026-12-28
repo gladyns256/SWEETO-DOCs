@@ -439,8 +439,7 @@ export const MyLibraryView: React.FC<MyLibraryViewProps> = ({
     else onDeleteLetter(entry.id);
   };
 
-  const canDelete = (entry: LibraryEntry) =>
-    entry.kind === 'letter' || documents.length > 1;
+  const canDelete = (_entry: LibraryEntry) => true;
 
   const isExportPaid = (entry: LibraryEntry) =>
     proUnlocked || paidExportIds.includes(entry.id);

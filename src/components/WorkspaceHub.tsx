@@ -363,21 +363,19 @@ export const WorkspaceHub: React.FC<WorkspaceHubProps> = ({
                 <Download className="w-3.5 h-3.5 text-slate-500" />
                 <span>JSON</span>
               </button>
-              {documents.length > 1 && (
-                <div className="my-1 border-t border-slate-100 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDeleteDocument(doc.id);
-                      setOpenCardMenu(null);
-                    }}
-                    className="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 font-semibold text-rose-700"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>{s.delete}</span>
-                  </button>
-                </div>
-              )}
+              <div className="my-1 border-t border-slate-100 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteDocument(doc.id);
+                    setOpenCardMenu(null);
+                  }}
+                  className="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 font-semibold text-rose-700"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{s.delete}</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -832,16 +830,14 @@ export const WorkspaceHub: React.FC<WorkspaceHubProps> = ({
                         >
                           <Copy className="w-4 h-4" />
                         </button>
-                        {documents.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteDocument(doc.id)}
-                            className="w-9 h-9 rounded-full border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-700 flex items-center justify-center transition-colors"
-                            title={s.delete}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteDocument(doc.id)}
+                          className="w-9 h-9 rounded-full border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-400 hover:text-rose-700 flex items-center justify-center transition-colors"
+                          title={s.delete}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
