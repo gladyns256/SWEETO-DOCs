@@ -14,7 +14,9 @@ import {
   FilePlus2,
   FileText,
   Highlighter,
+  ImagePlus,
   Italic,
+  Layers,
   List,
   Loader2,
   Minus,
@@ -22,12 +24,18 @@ import {
   PenTool,
   Plus,
   Redo2,
+  RotateCw,
+  ScanText,
   Search,
+  Sparkles,
   Trash2,
   Type,
   Undo2,
   Upload,
+  Wand2,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { UILocale } from '../types/cv';
 import {
@@ -36,11 +44,13 @@ import {
   extractDocxPreviewText,
   RenderedPdfPageImage,
   renderPdfToImages,
+  triggerDataUrlDownload,
 } from '../utils/documentConverter';
 import {
   createBlockId,
   createEditableBlocksFromStructure,
   createEditableBlocksFromText,
+  createPdfFromImageFile,
   EditableAlign,
   EditableBlockType,
   EditableDocBlock,
@@ -50,7 +60,14 @@ import {
   exportEditableDocToPdf,
   exportEditableDocToWord,
   PdfPageOverlay,
+  removeWhiteBackgroundFromFile,
 } from '../utils/documentEditor';
+import {
+  detectScannedWords,
+  OcrWordBox,
+  samplePaperColorAroundBox,
+} from '../utils/scannedOcr';
+import { DocumentAICopilotPanel } from './DocumentAICopilotPanel';
 
 export type EditorStartMode = 'hub' | 'word' | 'pdf';
 
@@ -64,6 +81,13 @@ export interface DocumentEditorSeed {
 interface DocumentEditorModalProps {
   locale: UILocale;
   seed?: DocumentEditorSeed | null;
+  onRequestPaidExport?: (
+    docId: string,
+    title: string,
+    actionLabel: string,
+    isPrint: boolean,
+    execute: () => void | Promise<void>
+  ) => void;
   onClose: () => void;
   onNotify?: (message: string, tone?: 'neutral' | 'error') => void;
 }
@@ -146,6 +170,7 @@ function getAccentTextClass(hex: string): string {
 export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   locale,
   seed,
+  onRequestPaidExport,
   onClose,
   onNotify,
 }) => {
@@ -166,21 +191,33 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
 
-  // Visual PDF Editor State
+  // AI Copilot & Generator Sidebar State
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiPanelInitialTab, setAiPanelInitialTab] = useState<'copilot' | 'generate'>('copilot');
+
+  // Visual PDF / Image Editor State
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const [pdfPages, setPdfPages] = useState<RenderedPdfPageImage[]>([]);
   const [pdfPageOrder, setPdfPageOrder] = useState<number[]>([]);
+  const [pageRotations, setPageRotations] = useState<Record<number, number>>({});
   const [activeOrderPos, setActiveOrderPos] = useState<number>(0);
   const [pdfTool, setPdfTool] = useState<PdfDrawTool>('select');
+  const [pdfZoom, setPdfZoom] = useState<number>(1);
+  const [pagesDrawerOpen, setPagesDrawerOpen] = useState<boolean>(true);
   const [overlays, setOverlays] = useState<PdfPageOverlay[]>([]);
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
   const [activeTextColor, setActiveTextColor] = useState<string>('#0F172A');
   const [activeHighlightColor, setActiveHighlightColor] = useState<string>('#FDE047');
 
+  // Direct Scanned PDF/Image OCR State
+  const [ocrWordsByPage, setOcrWordsByPage] = useState<Record<number, OcrWordBox[]>>({});
+  const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrProgress, setOcrProgress] = useState(0);
+
   // Signature Pad Modal State
   const [sigModalOpen, setSigModalOpen] = useState(false);
-  const [sigTab, setSigTab] = useState<'draw' | 'type'>('draw');
+  const [sigTab, setSigTab] = useState<'draw' | 'type' | 'upload'>('draw');
   const [typedSig, setTypedSig] = useState('');
   const sigCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const sigDrawingRef = useRef(false);
@@ -194,6 +231,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
   const wordUploadRef = useRef<HTMLInputElement | null>(null);
   const pdfUploadRef = useRef<HTMLInputElement | null>(null);
+  const imageOverlayInputRef = useRef<HTMLInputElement | null>(null);
 
   const resetMessages = () => {
     setError(null);
@@ -307,32 +345,53 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
     [isFr, locale]
   );
 
-  // Load uploaded PDF into Direct Visual PDF Editor
+  // Load uploaded PDF or Image (PNG/JPG/WebP) into Direct Visual Canvas Editor
   const handleLoadPdfForVisualEdit = useCallback(
     async (file: File) => {
       resetMessages();
       if (file.size > MAX_UPLOAD_BYTES) {
-        setError(isFr ? 'PDF trop volumineux (max 15 Mo).' : 'PDF exceeds 15 MB limit.');
+        setError(isFr ? 'Fichier trop volumineux (max 15 Mo).' : 'File exceeds 15 MB limit.');
         return;
       }
+      const isImageFile =
+        file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp)$/i.test(file.name);
       setBusy(true);
-      setStatusText(isFr ? 'Chargement des pages PDF...' : 'Loading PDF pages...');
+      setStatusText(
+        isImageFile
+          ? isFr
+            ? 'Préparation de l’image dans l’éditeur...'
+            : 'Opening image in visual editor...'
+          : isFr
+          ? 'Chargement des pages PDF...'
+          : 'Loading PDF pages...'
+      );
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const rendered = await renderPdfToImages(file, 'jpeg', 1.75, (cur, tot) =>
-          setStatusText(
-            isFr
-              ? `Préparation de la page ${cur} sur ${tot}...`
-              : `Preparing page ${cur} of ${tot}...`
-          )
-        );
+        let bytes: Uint8Array;
+        let rendered: RenderedPdfPageImage[];
+        if (isImageFile) {
+          const converted = await createPdfFromImageFile(file);
+          bytes = converted.pdfBytes;
+          rendered = [converted.rendered];
+        } else {
+          bytes = new Uint8Array(await file.arrayBuffer());
+          rendered = await renderPdfToImages(file, 'jpeg', 1.75, (cur, tot) =>
+            setStatusText(
+              isFr
+                ? `Préparation de la page ${cur} sur ${tot}...`
+                : `Preparing page ${cur} of ${tot}...`
+            )
+          );
+        }
         if (rendered.length === 0) {
-          throw new Error(isFr ? 'Aucune page détectée dans ce PDF.' : 'No pages found in this PDF.');
+          throw new Error(isFr ? 'Aucune page détectée.' : 'No pages found in this file.');
         }
         setPdfFile(file);
         setPdfBytes(bytes);
         setPdfPages(rendered);
         setPdfPageOrder(rendered.map((_, i) => i));
+        setPageRotations({});
+        setOcrWordsByPage({});
+        setPdfZoom(1);
         setActiveOrderPos(0);
         setOverlays([]);
         setSelectedOverlayId(null);
@@ -340,16 +399,16 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         setViewMode('pdf');
         setSuccessMsg(
           isFr
-            ? `${file.name} prêt ! Cliquez sur la page pour ajouter du texte, masquer, surligner ou signer.`
-            : `${file.name} ready! Click anywhere on the page to add text, whiteout, highlight, or sign.`
+            ? `${file.name} prêt ! Cliquez sur la page pour écrire, signer, insérer une photo ou lancer « Éditer texte scanné (OCR) ».`
+            : `${file.name} ready! Click anywhere to type, sign, insert a photo, or run "Edit Scanned Text (OCR)".`
         );
       } catch (err) {
         setError(
           err instanceof Error
             ? err.message
             : isFr
-            ? 'Impossible d’ouvrir ce PDF.'
-            : 'Could not open this PDF.'
+            ? 'Impossible d’ouvrir ce fichier.'
+            : 'Could not open this file.'
         );
       } finally {
         setBusy(false);
@@ -507,38 +566,52 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   };
 
   const handleExportWord = async () => {
-    resetMessages();
-    setBusy(true);
-    setStatusText(isFr ? 'Génération du fichier Word (.docx)...' : 'Building Word (.docx)...');
-    try {
-      await exportEditableDocToWord(doc);
-      const msg = isFr ? 'Fichier Word (.docx) téléchargé' : 'Edited Word (.docx) downloaded';
-      setSuccessMsg(msg);
-      onNotify?.(msg, 'neutral');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Word export failed.');
-    } finally {
-      setBusy(false);
-      setStatusText('');
+    const exec = async () => {
+      resetMessages();
+      setBusy(true);
+      setStatusText(isFr ? 'Génération du fichier Word (.docx)...' : 'Building Word (.docx)...');
+      try {
+        await exportEditableDocToWord(doc);
+        const msg = isFr ? 'Fichier Word (.docx) téléchargé' : 'Edited Word (.docx) downloaded';
+        setSuccessMsg(msg);
+        onNotify?.(msg, 'neutral');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Word export failed.');
+      } finally {
+        setBusy(false);
+        setStatusText('');
+      }
+    };
+    if (onRequestPaidExport) {
+      onRequestPaidExport(`editor_word_${doc.sourceFilename}`, doc.title || doc.sourceFilename, 'Word (.docx)', false, exec);
+    } else {
+      await exec();
     }
   };
 
   const handleExportWordToPdf = async () => {
-    resetMessages();
-    setBusy(true);
-    setStatusText(isFr ? 'Génération du PDF...' : 'Building PDF...');
-    try {
-      const pages = await exportEditableDocToPdf(doc);
-      const msg = isFr
-        ? `PDF téléchargé (${pages} page(s))`
-        : `Edited PDF downloaded (${pages} page(s))`;
-      setSuccessMsg(msg);
-      onNotify?.(msg, 'neutral');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'PDF export failed.');
-    } finally {
-      setBusy(false);
-      setStatusText('');
+    const exec = async () => {
+      resetMessages();
+      setBusy(true);
+      setStatusText(isFr ? 'Génération du PDF...' : 'Building PDF...');
+      try {
+        const pages = await exportEditableDocToPdf(doc);
+        const msg = isFr
+          ? `PDF téléchargé (${pages} page(s))`
+          : `Edited PDF downloaded (${pages} page(s))`;
+        setSuccessMsg(msg);
+        onNotify?.(msg, 'neutral');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'PDF export failed.');
+      } finally {
+        setBusy(false);
+        setStatusText('');
+      }
+    };
+    if (onRequestPaidExport) {
+      onRequestPaidExport(`editor_pdf_${doc.sourceFilename}`, doc.title || doc.sourceFilename, 'PDF', false, exec);
+    } else {
+      await exec();
     }
   };
 
@@ -583,10 +656,25 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(pageImg, 0, 0, w, h);
 
-    // Draw layer order matching export: whiteout -> highlight -> signature -> text
+    // Draw subtle clickable OCR word outlines if OCR scan was run on this page
+    const ocrWords = ocrWordsByPage[activeOriginalPageIndex] || [];
+    if (ocrWords.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.06)';
+      ctx.lineWidth = Math.max(1, w / 900);
+      for (const word of ocrWords) {
+        ctx.fillRect(word.x * w, word.y * h, word.width * w, word.height * h);
+        ctx.strokeRect(word.x * w, word.y * h, word.width * w, word.height * h);
+      }
+      ctx.restore();
+    }
+
+    // Draw layer order matching export: whiteout -> highlight -> image -> signature -> text
     const ordered = [
       ...activePageOverlays.filter((o) => o.kind === 'whiteout'),
       ...activePageOverlays.filter((o) => o.kind === 'highlight'),
+      ...activePageOverlays.filter((o) => o.kind === 'image'),
       ...activePageOverlays.filter((o) => o.kind === 'signature'),
       ...activePageOverlays.filter((o) => o.kind === 'text'),
     ];
@@ -599,7 +687,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
       if (item.kind === 'whiteout') {
         ctx.save();
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = item.bgColorHex || '#FFFFFF';
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
         ctx.lineWidth = 1;
@@ -611,7 +699,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         ctx.fillStyle = item.colorHex || '#FDE047';
         ctx.fillRect(bx, by, bw, bh);
         ctx.restore();
-      } else if (item.kind === 'signature' && item.imageDataUrl) {
+      } else if ((item.kind === 'signature' || item.kind === 'image') && item.imageDataUrl) {
         let sigImg = sigImageCacheRef.current.get(item.imageDataUrl);
         if (!sigImg) {
           sigImg = new Image();
@@ -624,10 +712,14 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         }
       } else if (item.kind === 'text') {
         ctx.save();
+        if (item.bgColorHex) {
+          ctx.fillStyle = item.bgColorHex;
+          ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        }
         // Scale font proportionally to canvas width vs standard 595pt page
         const ptScale = w / 595;
         const fontPx = Math.round((item.fontSize ?? 13) * ptScale);
-        const lineH = fontPx * 1.28;
+        const lineH = fontPx * 1.24;
         ctx.font = `${item.bold ? '700 ' : '500 '}${fontPx}px "Plus Jakarta Sans", Helvetica, Arial, sans-serif`;
         ctx.fillStyle = item.colorHex || '#0F172A';
         ctx.textBaseline = 'top';
@@ -681,7 +773,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         ctx.restore();
       }
     }
-  }, [activePageOverlays, selectedOverlayId, isFr]);
+  }, [activePageOverlays, selectedOverlayId, isFr, ocrWordsByPage, activeOriginalPageIndex]);
 
   // Reload HTMLImageElement when active PDF page changes
   useEffect(() => {
@@ -754,6 +846,49 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         origW: hit.width,
         origH: hit.height,
       };
+      return;
+    }
+
+    // Check hit on an OCR-detected scanned word -> seamlessly sample surrounding paper shade & edit in place!
+    const ocrWords = ocrWordsByPage[activeOriginalPageIndex] || [];
+    const hitWord = ocrWords.find(
+      (word) =>
+        nx >= word.x &&
+        nx <= word.x + word.width &&
+        ny >= word.y &&
+        ny <= word.y + word.height
+    );
+    if (hitWord && (pdfTool === 'select' || pdfTool === 'text')) {
+      const pageImg = pdfPageImgRef.current;
+      const sampledPaper = pageImg
+        ? samplePaperColorAroundBox(pageImg, hitWord.x, hitWord.y, hitWord.width, hitWord.height)
+        : '#FFFFFF';
+      const pagePixelH = pageImg?.naturalHeight || 1120;
+      const pagePixelW = pageImg?.naturalWidth || 794;
+      const wordPxH = hitWord.height * pagePixelH;
+      const matchedPt = Math.max(8, Math.min(28, Math.round((wordPxH / (pagePixelW / 595)) * 0.78)));
+      const id = createBlockId();
+      const ocrOverlay: PdfPageOverlay = {
+        id,
+        pageIndex: activeOriginalPageIndex,
+        kind: 'text',
+        x: hitWord.x,
+        y: hitWord.y,
+        width: Math.max(hitWord.width, 0.14),
+        height: Math.max(hitWord.height, 0.024),
+        text: hitWord.text,
+        fontSize: matchedPt,
+        bold: false,
+        colorHex: activeTextColor,
+        bgColorHex: sampledPaper,
+      };
+      setOverlays((prev) => [...prev, ocrOverlay]);
+      setSelectedOverlayId(id);
+      setPdfTool('select');
+      setTimeout(() => {
+        textInspectorInputRef.current?.focus();
+        textInspectorInputRef.current?.select();
+      }, 30);
       return;
     }
 
@@ -939,28 +1074,154 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
     );
   };
 
+  const handleRunOcrOnCurrentPage = async () => {
+    if (!activePdfPageImage || ocrRunning) return;
+    resetMessages();
+    setOcrRunning(true);
+    setOcrProgress(5);
+    try {
+      const words = await detectScannedWords(
+        activePdfPageImage.dataUrl,
+        activePdfPageImage.width,
+        activePdfPageImage.height,
+        (pct) => setOcrProgress(pct)
+      );
+      setOcrWordsByPage((prev) => ({ ...prev, [activeOriginalPageIndex]: words }));
+      setPdfTool('select');
+      setSuccessMsg(
+        words.length > 0
+          ? isFr
+            ? `${words.length} mots détectés (OCR) ! Cliquez sur n’importe quel mot encadré en bleu pour le modifier directement avec raccord de fond automatique.`
+            : `${words.length} scanned words detected! Click any blue-outlined word to edit it directly with automatic paper-color matching.`
+          : isFr
+          ? 'Aucun texte imprimé détecté sur cette page. Utilisez « Masquer » + « Ajouter texte ».'
+          : 'No printed text detected on this page. Use Whiteout + Add Text instead.'
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isFr
+          ? 'L’analyse OCR a échoué.'
+          : 'OCR text detection failed.'
+      );
+    } finally {
+      setOcrRunning(false);
+    }
+  };
+
+  const handleInsertImageOverlay = async (file: File) => {
+    resetMessages();
+    try {
+      const dataUrl = await removeWhiteBackgroundFromFile(file, false);
+      const id = createBlockId();
+      const imgOverlay: PdfPageOverlay = {
+        id,
+        pageIndex: activeOriginalPageIndex,
+        kind: 'image',
+        x: 0.68,
+        y: 0.08,
+        width: 0.22,
+        height: 0.22,
+        imageDataUrl: dataUrl,
+      };
+      setOverlays((prev) => [...prev, imgOverlay]);
+      setSelectedOverlayId(id);
+      setPdfTool('select');
+      setSuccessMsg(
+        isFr
+          ? 'Photo / tampon inséré — déplacez ou redimensionnez depuis le coin bleu.'
+          : 'Photo / stamp placed — drag to move or resize from the blue corner handle.'
+      );
+    } catch {
+      setError(isFr ? 'Impossible d’insérer cette image.' : 'Could not insert image.');
+    }
+  };
+
+  const handleUploadSignatureFile = async (file: File) => {
+    try {
+      const cleaned = await removeWhiteBackgroundFromFile(file, true);
+      const id = createBlockId();
+      setOverlays((prev) => [
+        ...prev,
+        {
+          id,
+          pageIndex: activeOriginalPageIndex,
+          kind: 'signature',
+          x: 0.56,
+          y: 0.78,
+          width: 0.28,
+          height: 0.085,
+          imageDataUrl: cleaned,
+        },
+      ]);
+      setSelectedOverlayId(id);
+      setPdfTool('select');
+      setSigModalOpen(false);
+      setSuccessMsg(
+        isFr
+          ? 'Signature manuscrite importée (fond blanc supprimé) !'
+          : 'Handwritten signature imported with transparent background!'
+      );
+    } catch {
+      setError(isFr ? 'Impossible d’importer la signature.' : 'Could not import signature image.');
+    }
+  };
+
+  const handleRotatePdfPage = (origIdx: number) => {
+    setPageRotations((prev) => ({
+      ...prev,
+      [origIdx]: ((prev[origIdx] || 0) + 90) % 360,
+    }));
+  };
+
+  const handleExportCurrentPagePng = () => {
+    const canvas = pdfCanvasRef.current;
+    if (!canvas || !pdfFile) return;
+    const prevSel = selectedOverlayId;
+    setSelectedOverlayId(null);
+    setTimeout(() => {
+      try {
+        const pngUrl = canvas.toDataURL('image/png');
+        const base = pdfFile.name.replace(/\.[^.]+$/, '') || 'document';
+        triggerDataUrlDownload(pngUrl, `${base}-page-${activeOrderPos + 1}-edited.png`);
+        onNotify?.(isFr ? 'Image PNG téléchargée' : 'PNG image downloaded', 'neutral');
+      } finally {
+        setSelectedOverlayId(prevSel);
+      }
+    }, 40);
+  };
+
   const handleSaveAnnotatedPdf = async () => {
     if (!pdfBytes || !pdfFile) return;
-    resetMessages();
-    setBusy(true);
-    setStatusText(isFr ? 'Enregistrement du PDF modifié...' : 'Saving edited PDF...');
-    try {
-      const count = await exportAnnotatedPdf(
-        pdfBytes,
-        pdfPageOrder,
-        overlays,
-        pdfFile.name
-      );
-      const msg = isFr
-        ? `PDF modifié téléchargé (${count} page(s))`
-        : `Edited PDF downloaded (${count} page(s))`;
-      setSuccessMsg(msg);
-      onNotify?.(msg, 'neutral');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save edited PDF.');
-    } finally {
-      setBusy(false);
-      setStatusText('');
+    const exec = async () => {
+      resetMessages();
+      setBusy(true);
+      setStatusText(isFr ? 'Enregistrement du PDF modifié...' : 'Saving edited PDF...');
+      try {
+        const count = await exportAnnotatedPdf(
+          pdfBytes,
+          pdfPageOrder,
+          overlays,
+          pdfFile.name,
+          pageRotations
+        );
+        const msg = isFr
+          ? `PDF modifié téléchargé (${count} page(s))`
+          : `Edited PDF downloaded (${count} page(s))`;
+        setSuccessMsg(msg);
+        onNotify?.(msg, 'neutral');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not save edited PDF.');
+      } finally {
+        setBusy(false);
+        setStatusText('');
+      }
+    };
+    if (onRequestPaidExport) {
+      onRequestPaidExport(`editor_pdf_canvas_${pdfFile.name}`, pdfFile.name, 'PDF', false, exec);
+    } else {
+      await exec();
     }
   };
 
@@ -1011,11 +1272,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       <input
         ref={pdfUploadRef}
         type="file"
-        accept="application/pdf,.pdf"
+        accept="application/pdf,.pdf,image/*"
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
           if (f) void handleLoadPdfForVisualEdit(f);
+        }}
+        className="hidden"
+      />
+      <input
+        ref={imageOverlayInputRef}
+        type="file"
+        accept="image/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void handleInsertImageOverlay(f);
         }}
         className="hidden"
       />
@@ -1037,7 +1309,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
             </div>
             <div className="min-w-0">
               <h1 className="font-serif text-base sm:text-lg font-extrabold tracking-tight truncate">
-                {isFr ? 'Éditeur Word & PDF' : 'Word & PDF Editor'}
+                {isFr ? 'Studio 02 · Éditeur IA (Word, PDF & Images)' : 'Studio 02 · AI Word, PDF & Image Editor'}
               </h1>
               <p className="text-[11.5px] font-medium text-blue-100/80 truncate hidden sm:block">
                 {viewMode === 'word'
@@ -1125,7 +1397,45 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Card 0: AI Create / Fill Completely (Visa, Official, Contracts) */}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    resetMessages();
+                    const blank = createBlankDocument(isFr);
+                    setDoc(blank);
+                    setHistoryPast([]);
+                    setHistoryFuture([]);
+                    setSelectedBlockId(blank.blocks[0]?.id ?? null);
+                    setAiPanelInitialTab('generate');
+                    setAiPanelOpen(true);
+                    setViewMode('word');
+                  }}
+                  className="text-left p-5 rounded-xl border-2 border-blue-500 bg-gradient-to-br from-[#071738] via-[#0B2351] to-[#123B8A] text-white hover:shadow-xl transition-all flex flex-col justify-between gap-5 group"
+                >
+                  <div className="space-y-3">
+                    <div className="w-11 h-11 rounded-lg bg-white/15 border border-white/20 text-sky-200 flex items-center justify-center">
+                      <Wand2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-base font-extrabold text-white">
+                        {isFr ? 'Créer avec l’IA (Visa & Officiel)' : 'Create with AI (Visa & Official)'}
+                      </h4>
+                      <p className="text-xs font-medium text-blue-100/85 mt-1.5 leading-relaxed">
+                        {isFr
+                          ? 'Donnez vos infos (ou un modèle) et laissez l’IA rédiger complètement votre lettre Visa, invitation, prise en charge ou contrat — puis modifiez librement.'
+                          : 'Provide your details (or a reference file) and let AI generate your complete Visa letter, invitation, sponsorship, or contract — then refine manually.'}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-300 group-hover:underline">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{isFr ? 'Lancer l’assistant IA' : 'Launch AI Generator'}</span>
+                  </span>
+                </button>
+
                 {/* Card 1: Upload Word (.docx) */}
                 <button
                   type="button"
@@ -1143,8 +1453,8 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       </h4>
                       <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
                         {isFr
-                          ? 'Importez un .docx (ou PDF) pour modifier titres, paragraphes, puces, styles et rechercher/remplacer. Export en .docx ou PDF.'
-                          : 'Upload a .docx (or PDF) to edit headings, paragraphs, bullets, styling, and find & replace. Save back as Word or PDF.'}
+                          ? 'Importez un .docx (ou PDF) pour modifier titres, paragraphes, puces et demander des retouches à l’IA. Export en .docx ou PDF.'
+                          : 'Upload a .docx (or PDF) to edit headings, paragraphs, bullets, and ask AI to polish or translate. Export to Word or PDF.'}
                       </p>
                     </div>
                   </div>
@@ -1154,7 +1464,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   </span>
                 </button>
 
-                {/* Card 2: Upload PDF for Direct Visual Editing */}
+                {/* Card 2: Upload PDF or Scanned Image for Direct Visual + OCR Editing */}
                 <button
                   type="button"
                   disabled={busy}
@@ -1163,22 +1473,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 >
                   <div className="space-y-3">
                     <div className="w-11 h-11 rounded-lg bg-[#0F244D] text-white flex items-center justify-center">
-                      <PenTool className="w-5 h-5" />
+                      <ScanText className="w-5 h-5" />
                     </div>
                     <div>
                       <h4 className="text-base font-bold text-[#0F244D]">
-                        {isFr ? 'Éditer & signer un PDF' : 'Edit & sign a PDF'}
+                        {isFr ? 'Éditer PDF, Image & Scan (OCR)' : 'Edit PDF, Image & Scan (OCR)'}
                       </h4>
                       <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
                         {isFr
-                          ? 'Ajoutez du texte, masquez et remplacez du texte existant, surlignez, signez ou réorganisez les pages directement sur votre PDF.'
-                          : 'Add text, whiteout and replace existing text, highlight, add your signature, or reorder pages directly on the original PDF.'}
+                          ? 'Importez un PDF ou une photo/scan : cliquez directement sur les mots scannés (OCR), ajoutez texte, signature, photo d’identité ou tampon.'
+                          : 'Upload any PDF or image scan: click detected words (OCR) to edit seamlessly, add text, signature, passport photo, or stamp.'}
                       </p>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 group-hover:underline">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{isFr ? 'Importer un PDF' : 'Upload PDF file'}</span>
+                    <span>{isFr ? 'Importer PDF ou Image' : 'Upload PDF or Image'}</span>
                   </span>
                 </button>
 
@@ -1193,6 +1503,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     setHistoryPast([]);
                     setHistoryFuture([]);
                     setSelectedBlockId(blank.blocks[0]?.id ?? null);
+                    setAiPanelOpen(false);
                     setViewMode('word');
                   }}
                   className="text-left p-5 rounded-xl border border-slate-200 bg-white hover:bg-[#F5F8FF] hover:border-blue-300 transition-colors flex flex-col justify-between gap-5 group"
@@ -1207,8 +1518,8 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       </h4>
                       <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
                         {isFr
-                          ? 'Créez une lettre, un rapport ou un contrat propre de zéro et téléchargez-le en Word (.docx) ou PDF.'
-                          : 'Write a clean letter, report, or document from scratch and export it as Word (.docx) or PDF.'}
+                          ? 'Créez manuellement une lettre, un rapport ou un contrat propre de zéro (avec Copilote IA disponible à tout moment).'
+                          : 'Write a clean letter, report, or document manually from scratch (with AI Copilot ready whenever you need it).'}
                       </p>
                     </div>
                   </div>
@@ -1330,8 +1641,23 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 </button>
               </div>
 
-              {/* Dual Export Buttons */}
+              {/* AI Toggle & Dual Export Buttons */}
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAiPanelInitialTab('copilot');
+                    setAiPanelOpen((v) => !v);
+                  }}
+                  className={`h-8 px-3 rounded-md text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    aiPanelOpen
+                      ? 'bg-gradient-to-r from-[#071738] to-blue-700 text-white shadow-xs'
+                      : 'border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isFr ? 'Copilote IA' : 'AI Copilot'}</span>
+                </button>
                 <button
                   type="button"
                   disabled={busy}
@@ -1339,7 +1665,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   className="h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{isFr ? 'Télécharger Word' : 'Download .docx'}</span>
+                  <span>Word (.docx)</span>
                 </button>
                 <button
                   type="button"
@@ -1348,7 +1674,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   className="h-8 px-3.5 rounded-md bg-[#0F244D] hover:bg-blue-950 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{isFr ? 'Télécharger PDF' : 'Download PDF'}</span>
+                  <span>PDF</span>
                 </button>
               </div>
             </div>
@@ -1440,8 +1766,9 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
               </div>
             </div>
 
-            {/* Live Paper Sheet Canvas */}
-            <div className="flex-1 min-h-0 overflow-y-auto bg-[#EEF4FF]/75 p-4 sm:p-8 flex justify-center">
+            {/* Live Paper Sheet Canvas + Optional Side-by-Side AI Copilot */}
+            <div className="flex-1 min-h-0 flex overflow-hidden">
+              <div className="flex-1 min-w-0 overflow-y-auto bg-[#EEF4FF]/75 p-4 sm:p-8 flex justify-center">
               <div
                 className={`w-full ${
                   doc.paperSize === 'a4' ? 'max-w-[740px]' : 'max-w-[770px]'
@@ -1675,6 +2002,24 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   })}
                 </div>
               </div>
+              </div>
+
+              {aiPanelOpen && (
+                <DocumentAICopilotPanel
+                  locale={locale}
+                  doc={doc}
+                  initialTab={aiPanelInitialTab}
+                  onApplyDocument={(nextTitle, nextBlocks) => {
+                    commitDocChange((prev) => ({
+                      ...prev,
+                      title: nextTitle,
+                      blocks: nextBlocks,
+                    }));
+                    setSelectedBlockId(nextBlocks[0]?.id ?? null);
+                  }}
+                  onClose={() => setAiPanelOpen(false)}
+                />
+              )}
             </div>
           </div>
         )}
@@ -1739,31 +2084,103 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   <PenTool className="w-3.5 h-3.5 text-blue-600" />
                   <span>{isFr ? 'Signer' : 'Sign'}</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => imageOverlayInputRef.current?.click()}
+                  className="h-8 px-3 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{isFr ? 'Photo / Tampon' : 'Photo / Stamp'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={ocrRunning}
+                  onClick={() => void handleRunOcrOnCurrentPage()}
+                  className="h-8 px-3 rounded-md bg-gradient-to-r from-[#071738] to-blue-700 hover:opacity-95 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs"
+                >
+                  {ocrRunning ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ScanText className="w-3.5 h-3.5 text-sky-300" />
+                  )}
+                  <span>
+                    {ocrRunning
+                      ? `OCR ${ocrProgress}%`
+                      : isFr
+                      ? 'Éditer texte scanné (OCR)'
+                      : 'Edit Scanned Text (OCR)'}
+                  </span>
+                </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                {pdfFile && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Pages Drawer Toggle + Zoom Controls */}
+                <button
+                  type="button"
+                  onClick={() => setPagesDrawerOpen((o) => !o)}
+                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Layers className="w-3.5 h-3.5 text-blue-600" />
+                  <span>
+                    Pages ({pdfPageOrder.length})
+                  </span>
+                </button>
+                <div className="flex items-center border border-slate-200 rounded-md bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setPdfZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
+                    aria-label="Zoom out"
+                    className="w-7 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-1.5 text-[11px] font-mono font-bold text-slate-700">
+                    {Math.round(pdfZoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPdfZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
+                    aria-label="Zoom in"
+                    className="w-7 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {pdfFile && pdfFile.name.toLowerCase().endsWith('.pdf') && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleLoadWordFile(pdfFile)}
-                    className="h-8 px-3 rounded-md border border-blue-200 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-md border border-blue-200 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    <span>
-                      {isFr ? 'Réécrire tout le texte' : 'Rewrite full text (Word)'}
+                    <span className="hidden xl:inline">
+                      {isFr ? 'Mode Texte Word' : 'Edit Full Text (Word)'}
                     </span>
                   </button>
                 )}
 
                 <button
                   type="button"
+                  disabled={busy}
+                  onClick={handleExportCurrentPagePng}
+                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-600" />
+                  <span>PNG</span>
+                </button>
+
+                <button
+                  type="button"
                   disabled={busy || !pdfBytes}
                   onClick={handleSaveAnnotatedPdf}
-                  className="h-8 px-4 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{isFr ? 'Télécharger le PDF' : 'Save Edited PDF'}</span>
+                  <span>{isFr ? 'Enregistrer PDF' : 'Save PDF'}</span>
                 </button>
               </div>
             </div>
@@ -1873,14 +2290,19 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   )}
 
                   {(selectedOverlay.kind === 'whiteout' ||
-                    selectedOverlay.kind === 'signature') && (
+                    selectedOverlay.kind === 'signature' ||
+                    selectedOverlay.kind === 'image') && (
                     <span className="text-xs font-semibold text-[#0F244D]">
                       {selectedOverlay.kind === 'whiteout'
                         ? isFr
-                          ? 'Masque blanc sélectionné · Faites glisser pour déplacer ou redimensionner depuis le coin.'
-                          : 'Whiteout box selected · Drag to move or resize from the blue corner square.'
+                          ? 'Masque sélectionné · Glissez pour déplacer ou redimensionner.'
+                          : 'Whiteout box selected · Drag to move or resize.'
+                        : selectedOverlay.kind === 'image'
+                        ? isFr
+                          ? 'Photo / tampon sélectionné · Glissez pour placer ou redimensionner depuis le coin bleu.'
+                          : 'Photo / stamp selected · Drag to move or resize from the blue corner handle.'
                         : isFr
-                        ? 'Signature sélectionnée · Faites glisser pour positionner ou redimensionner.'
+                        ? 'Signature sélectionnée · Glissez pour positionner ou redimensionner.'
                         : 'Signature selected · Drag to position or resize from the blue corner square.'}
                     </span>
                   )}
@@ -1899,83 +2321,99 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
             {/* 2-Column Visual PDF Workspace */}
             <div className="flex-1 min-h-0 flex overflow-hidden">
-              {/* Left Page Thumbnails Rail */}
-              <aside className="w-36 sm:w-44 border-r border-blue-100 bg-[#F5F8FF] overflow-y-auto p-3 space-y-3 shrink-0">
-                <div className="text-[11px] font-bold text-slate-600 tabular-nums">
-                  {pdfPageOrder.length} {isFr ? 'pages' : 'pages'}
-                </div>
-                {pdfPageOrder.map((origIdx, orderPos) => {
-                  const thumb = pdfPages[origIdx];
-                  if (!thumb) return null;
-                  const active = orderPos === activeOrderPos;
-                  const countOnPage = overlays.filter((o) => o.pageIndex === origIdx).length;
-                  return (
-                    <div
-                      key={`${origIdx}-${orderPos}`}
-                      className={`rounded-lg border p-1.5 bg-white transition-all ${
-                        active
-                          ? 'border-blue-600 ring-2 ring-blue-600/20'
-                          : 'border-blue-100 hover:border-blue-300'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveOrderPos(orderPos);
-                          setSelectedOverlayId(null);
-                        }}
-                        className="w-full block focus:outline-none"
+              {/* Left Page Thumbnails Rail (collapsible for full-width mobile editing) */}
+              {pagesDrawerOpen && (
+                <aside className="w-36 sm:w-44 border-r border-blue-100 bg-[#F5F8FF] overflow-y-auto p-3 space-y-3 shrink-0">
+                  <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+                    {pdfPageOrder.length} {isFr ? 'page(s)' : 'page(s)'}
+                  </div>
+                  {pdfPageOrder.map((origIdx, orderPos) => {
+                    const thumb = pdfPages[origIdx];
+                    if (!thumb) return null;
+                    const active = orderPos === activeOrderPos;
+                    const countOnPage = overlays.filter((o) => o.pageIndex === origIdx).length;
+                    const rot = pageRotations[origIdx] || 0;
+                    return (
+                      <div
+                        key={`${origIdx}-${orderPos}`}
+                        className={`rounded-lg border p-1.5 bg-white transition-all ${
+                          active
+                            ? 'border-blue-600 ring-2 ring-blue-600/20'
+                            : 'border-blue-100 hover:border-blue-300'
+                        }`}
                       >
-                        <img
-                          src={thumb.dataUrl}
-                          alt={`Page ${orderPos + 1}`}
-                          className="w-full h-28 object-contain bg-slate-50 rounded-xs border border-slate-100"
-                        />
-                      </button>
-                      <div className="pt-1.5 flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-bold text-[#0F244D] tabular-nums">
-                          {orderPos + 1}
-                          {countOnPage > 0 ? ` (${countOnPage})` : ''}
-                        </span>
-                        <div className="flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            disabled={orderPos === 0}
-                            onClick={() => movePdfPage(orderPos, -1)}
-                            aria-label="Move page up"
-                            className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
-                          >
-                            <ArrowUp className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={orderPos === pdfPageOrder.length - 1}
-                            onClick={() => movePdfPage(orderPos, 1)}
-                            aria-label="Move page down"
-                            className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
-                          >
-                            <ArrowDown className="w-3 h-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pdfPageOrder.length <= 1}
-                            onClick={() => deletePdfPage(orderPos)}
-                            aria-label="Delete page"
-                            className="w-5 h-5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 disabled:opacity-25 flex items-center justify-center"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveOrderPos(orderPos);
+                            setSelectedOverlayId(null);
+                          }}
+                          className="w-full block focus:outline-none overflow-hidden"
+                        >
+                          <img
+                            src={thumb.dataUrl}
+                            alt={`Page ${orderPos + 1}`}
+                            style={{ transform: rot ? `rotate(${rot}deg)` : undefined }}
+                            className="w-full h-28 object-contain bg-slate-50 rounded-xs border border-slate-100 transition-transform"
+                          />
+                        </button>
+                        <div className="pt-1.5 flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-bold text-[#0F244D] tabular-nums">
+                            {orderPos + 1}
+                            {countOnPage > 0 ? ` (${countOnPage})` : ''}
+                          </span>
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleRotatePdfPage(origIdx)}
+                              title={isFr ? 'Pivoter 90°' : 'Rotate 90°'}
+                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 flex items-center justify-center"
+                            >
+                              <RotateCw className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={orderPos === 0}
+                              onClick={() => movePdfPage(orderPos, -1)}
+                              aria-label="Move page up"
+                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={orderPos === pdfPageOrder.length - 1}
+                              onClick={() => movePdfPage(orderPos, 1)}
+                              aria-label="Move page down"
+                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={pdfPageOrder.length <= 1}
+                              onClick={() => deletePdfPage(orderPos)}
+                              aria-label="Delete page"
+                              className="w-5 h-5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 disabled:opacity-25 flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </aside>
+                    );
+                  })}
+                </aside>
+              )}
 
-              {/* Center Interactive PDF Page Canvas */}
-              <div className="flex-1 min-w-0 overflow-auto bg-[#EEF4FF]/80 p-4 sm:p-6 flex flex-col items-center">
+              {/* Center Interactive PDF / Image Canvas */}
+              <div className="flex-1 min-w-0 overflow-auto bg-[#EEF4FF]/80 p-3 sm:p-6 flex flex-col items-center">
                 <div className="mb-2.5 text-xs font-semibold text-slate-600 text-center">
-                  {pdfTool === 'text'
+                  {(ocrWordsByPage[activeOriginalPageIndex] || []).length > 0
+                    ? isFr
+                      ? 'Mode OCR actif : cliquez directement sur n’importe quel mot encadré en bleu pour le remplacer sans patch blanc.'
+                      : 'OCR active: click any blue-outlined word directly to edit it seamlessly with automatic paper-color matching.'
+                    : pdfTool === 'text'
                     ? isFr
                       ? 'Cliquez n’importe où sur la page pour placer du texte, ou glissez un élément existant.'
                       : 'Click anywhere on the page to place text, or drag an existing item.'
@@ -1992,13 +2430,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     : 'Click any item to move, resize, or edit it.'}
                 </div>
 
-                <div className="max-w-full bg-white shadow-xl border border-slate-200 rounded-xs overflow-hidden">
+                <div
+                  style={{
+                    width: `${Math.round(pdfZoom * 100)}%`,
+                    maxWidth: pdfZoom > 1 ? 'none' : '820px',
+                    transform: pageRotations[activeOriginalPageIndex]
+                      ? `rotate(${pageRotations[activeOriginalPageIndex]}deg)`
+                      : undefined,
+                  }}
+                  className="bg-white shadow-xl border border-slate-200 rounded-xs overflow-hidden transition-all"
+                >
                   <canvas
                     ref={pdfCanvasRef}
                     onPointerDown={handlePdfCanvasPointerDown}
                     onPointerMove={handlePdfCanvasPointerMove}
                     onPointerUp={handlePdfCanvasPointerUp}
-                    className={`block max-w-full h-auto max-h-[68vh] touch-none ${
+                    className={`block w-full h-auto touch-none ${
                       pdfTool === 'select' ? 'cursor-default' : 'cursor-crosshair'
                     }`}
                   />
@@ -2051,6 +2498,15 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 >
                   {isFr ? 'Taper' : 'Type'}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSigTab('upload')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${
+                    sigTab === 'upload' ? 'bg-white text-[#0F244D] shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  {isFr ? 'Importer photo' : 'Upload image'}
+                </button>
               </div>
 
               {sigTab === 'draw' ? (
@@ -2072,7 +2528,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     {isFr ? 'Effacer le tracé' : 'Clear drawing'}
                   </button>
                 </div>
-              ) : (
+              ) : sigTab === 'type' ? (
                 <div className="space-y-2">
                   <input
                     type="text"
@@ -2087,24 +2543,44 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     </span>
                   </div>
                 </div>
+              ) : (
+                <label className="flex flex-col items-center justify-center gap-2 h-36 rounded-xl border-2 border-dashed border-blue-300 bg-[#F5F8FF] hover:bg-blue-50 cursor-pointer text-center px-4">
+                  <Upload className="w-6 h-6 text-blue-600" />
+                  <span className="text-xs font-bold text-[#0F244D]">
+                    {isFr
+                      ? 'Importer une photo de signature (le fond blanc est retiré automatiquement)'
+                      : 'Upload a handwritten signature photo (white background removed automatically)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadSignatureFile(f);
+                    }}
+                  />
+                </label>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-100">
-                <button
-                  type="button"
-                  onClick={() => setSigModalOpen(false)}
-                  className="h-9 px-3.5 rounded-md border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  {isFr ? 'Annuler' : 'Cancel'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePlaceSignature}
-                  className="h-9 px-4 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
-                >
-                  {isFr ? 'Placer sur le PDF' : 'Place on PDF'}
-                </button>
-              </div>
+              {sigTab !== 'upload' && (
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-blue-100">
+                  <button
+                    type="button"
+                    onClick={() => setSigModalOpen(false)}
+                    className="h-9 px-3.5 rounded-md border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {isFr ? 'Annuler' : 'Cancel'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePlaceSignature}
+                    className="h-9 px-4 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                  >
+                    {isFr ? 'Placer sur le document' : 'Place on document'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

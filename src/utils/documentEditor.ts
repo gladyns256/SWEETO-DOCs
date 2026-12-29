@@ -6,8 +6,12 @@ import {
   Paragraph,
   TextRun,
 } from 'docx';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { ExtractedDocStructure, triggerBlobDownload } from './documentConverter';
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
+import {
+  ExtractedDocStructure,
+  RenderedPdfPageImage,
+  triggerBlobDownload,
+} from './documentConverter';
 
 export type EditableBlockType = 'heading' | 'subheading' | 'paragraph' | 'bullet' | 'divider';
 export type EditableAlign = 'left' | 'center' | 'right';
@@ -31,7 +35,7 @@ export interface EditableDocument {
   blocks: EditableDocBlock[];
 }
 
-export type PdfOverlayKind = 'text' | 'whiteout' | 'highlight' | 'signature';
+export type PdfOverlayKind = 'text' | 'whiteout' | 'highlight' | 'signature' | 'image';
 
 export interface PdfPageOverlay {
   id: string;
@@ -45,6 +49,7 @@ export interface PdfPageOverlay {
   fontSize?: number;
   bold?: boolean;
   colorHex?: string;
+  bgColorHex?: string;
   imageDataUrl?: string;
 }
 
@@ -578,11 +583,110 @@ function dataUrlToUint8Array(dataUrl: string): Uint8Array {
   return bytes;
 }
 
+export async function createPdfFromImageFile(
+  file: File
+): Promise<{ pdfBytes: Uint8Array; rendered: RenderedPdfPageImage }> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Invalid image file.'));
+    el.src = dataUrl;
+  });
+
+  // Normalize to clean high-res JPEG canvas so pdf-lib can always embed reliably (even WebP/HEIC-decoded)
+  const maxDim = 2200;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas unavailable.');
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.94);
+
+  const pdfDoc = await PDFDocument.create();
+  const embedded = await pdfDoc.embedJpg(dataUrlToUint8Array(jpegDataUrl));
+  const pageW = 595.28;
+  const pageH = Math.max(240, (h / w) * pageW);
+  const page = pdfDoc.addPage([pageW, pageH]);
+  page.drawImage(embedded, { x: 0, y: 0, width: pageW, height: pageH });
+  const pdfBytes = new Uint8Array(await pdfDoc.save());
+
+  return {
+    pdfBytes,
+    rendered: {
+      pageNumber: 1,
+      dataUrl: jpegDataUrl,
+      mimeType: 'image/jpeg',
+      width: w,
+      height: h,
+    },
+  };
+}
+
+export function removeWhiteBackgroundFromFile(file: File, removeWhite = true): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 700;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        if (removeWhite) {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i];
+            const g = d[i + 1];
+            const b = d[i + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const maxDiff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+            if (lum > 228 && maxDiff < 26) {
+              d[i + 3] = 0;
+            } else if (lum > 196 && maxDiff < 22) {
+              d[i + 3] = Math.round(((228 - lum) / 32) * d[i + 3]);
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('Could not decode image.'));
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export async function exportAnnotatedPdf(
   originalPdfBytes: Uint8Array,
   pageOrder: number[],
   overlays: PdfPageOverlay[],
-  sourceFilename: string
+  sourceFilename: string,
+  pageRotations?: Record<number, number>
 ): Promise<number> {
   const srcDoc = await PDFDocument.load(originalPdfBytes, { ignoreEncryption: true });
   const outDoc = await PDFDocument.create();
@@ -602,15 +706,22 @@ export async function exportAnnotatedPdf(
     const page = copiedPages[outIdx];
     outDoc.addPage(page);
     const originalPageIndex = validIndices[outIdx];
+    const rot = pageRotations?.[originalPageIndex] || 0;
+    if (rot % 360 !== 0) {
+      const currentRot = page.getRotation().angle;
+      page.setRotation(degrees((currentRot + rot) % 360));
+    }
+
     const pageOverlays = overlays.filter((o) => o.pageIndex === originalPageIndex);
     if (pageOverlays.length === 0) continue;
 
     const { width: pageW, height: pageH } = page.getSize();
 
-    // Draw layer order: whiteout -> highlight -> signature -> text
+    // Draw layer order: whiteout -> highlight -> image -> signature -> text
     const ordered = [
       ...pageOverlays.filter((o) => o.kind === 'whiteout'),
       ...pageOverlays.filter((o) => o.kind === 'highlight'),
+      ...pageOverlays.filter((o) => o.kind === 'image'),
       ...pageOverlays.filter((o) => o.kind === 'signature'),
       ...pageOverlays.filter((o) => o.kind === 'text'),
     ];
@@ -622,12 +733,13 @@ export async function exportAnnotatedPdf(
       const boxY = pageH - (item.y + item.height) * pageH;
 
       if (item.kind === 'whiteout') {
+        const [wr, wg, wb] = item.bgColorHex ? hexToRgbTuple(item.bgColorHex) : [1, 1, 1];
         page.drawRectangle({
           x: boxX,
           y: boxY,
           width: boxW,
           height: boxH,
-          color: rgb(1, 1, 1),
+          color: rgb(wr, wg, wb),
         });
       } else if (item.kind === 'highlight') {
         const [r, g, b] = hexToRgbTuple(item.colorHex || '#FDE047');
@@ -639,10 +751,11 @@ export async function exportAnnotatedPdf(
           color: rgb(r, g, b),
           opacity: 0.36,
         });
-      } else if (item.kind === 'signature' && item.imageDataUrl) {
+      } else if ((item.kind === 'signature' || item.kind === 'image') && item.imageDataUrl) {
         try {
-          const pngBytes = dataUrlToUint8Array(item.imageDataUrl);
-          const embedded = await outDoc.embedPng(pngBytes);
+          const bytes = dataUrlToUint8Array(item.imageDataUrl);
+          const isJpg = /^data:image\/jpe?g/i.test(item.imageDataUrl);
+          const embedded = isJpg ? await outDoc.embedJpg(bytes) : await outDoc.embedPng(bytes);
           page.drawImage(embedded, {
             x: boxX,
             y: boxY,
@@ -650,16 +763,26 @@ export async function exportAnnotatedPdf(
             height: boxH,
           });
         } catch {
-          // Skip invalid signature image safely
+          // Skip invalid image safely
         }
       } else if (item.kind === 'text' && item.text?.trim()) {
+        if (item.bgColorHex) {
+          const [br, bg, bb] = hexToRgbTuple(item.bgColorHex);
+          page.drawRectangle({
+            x: boxX - 1,
+            y: boxY - 1,
+            width: boxW + 2,
+            height: boxH + 2,
+            color: rgb(br, bg, bb),
+          });
+        }
         const activeFont = item.bold ? fontBold : fontRegular;
-        const size = Math.max(8, Math.min(36, item.fontSize ?? 13));
-        const lineHeight = size * 1.28;
+        const size = Math.max(7, Math.min(36, item.fontSize ?? 13));
+        const lineHeight = size * 1.24;
         const [r, g, b] = hexToRgbTuple(item.colorHex || '#0F172A');
         const textColor = rgb(r, g, b);
 
-        let textCursorY = pageH - item.y * pageH - size * 0.92;
+        let textCursorY = pageH - item.y * pageH - size * 0.88;
         const paragraphs = toWinAnsiSafe(item.text).split('\n');
 
         for (const para of paragraphs) {

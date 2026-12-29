@@ -3174,6 +3174,235 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
     }
   });
 
+  // AI Document Studio & Smart Letter Creator (Generate complete docs, Visa/Official kits, Copilot edit/translate/formalize)
+  const DOC_STUDIO_RESULT_SCHEMA = {
+    type: 'object',
+    properties: {
+      reply: { type: 'string' },
+      applyChanges: { type: 'boolean' },
+      title: { type: 'string' },
+      blocks: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: ['heading', 'subheading', 'paragraph', 'bullet', 'divider'] },
+            text: { type: 'string' },
+            bold: { type: 'boolean' },
+            italic: { type: 'boolean' },
+            align: { type: 'string', enum: ['left', 'center', 'right'] },
+          },
+          required: ['type', 'text'],
+        },
+      },
+      checklist: {
+        type: 'array',
+        items: { type: 'string' },
+      },
+    },
+    required: ['reply', 'applyChanges', 'title', 'blocks'],
+  };
+
+  const SMART_LETTER_RESULT_SCHEMA = {
+    type: 'object',
+    properties: {
+      reply: { type: 'string' },
+      subject: { type: 'string' },
+      greeting: { type: 'string' },
+      body: { type: 'string' },
+      closing: { type: 'string' },
+    },
+    required: ['reply', 'subject', 'greeting', 'body', 'closing'],
+  };
+
+  app.post('/api/ai/document-studio', async (req, res) => {
+    try {
+      const {
+        mode,
+        locale,
+        docCategory,
+        instruction,
+        facts,
+        currentTitle,
+        currentBlocks,
+        mimeType: rawMimeType,
+        base64Data,
+        fileName,
+        // Smart letter fields
+        templateType,
+        action,
+        sender,
+        recipient,
+        city,
+        date,
+        subject,
+        details,
+        currentBody,
+      } = req.body ?? {};
+
+      const isFr = locale === 'fr';
+      const ai = getGeminiClient();
+
+      if (mode === 'smart-letter') {
+        const safeAction = typeof action === 'string' ? action.slice(0, 40) : 'polish';
+        const safeTemplate = typeof templateType === 'string' ? templateType.slice(0, 100) : 'Official Letter';
+        const safeDetails = typeof details === 'string' ? details.slice(0, 2500).trim() : '';
+        const safeBody = typeof currentBody === 'string' ? currentBody.slice(0, 4000).trim() : '';
+
+        if (!safeDetails && !safeBody) {
+          res.status(400).json({
+            error: isFr
+              ? 'Ajoutez quelques détails ou un brouillon pour que l’IA rédige ou améliore la lettre.'
+              : 'Please add a few details or draft text so AI can write or polish the letter.',
+          });
+          return;
+        }
+
+        const targetLang =
+          safeAction === 'translate-en'
+            ? 'English'
+            : safeAction === 'translate-fr'
+            ? 'French'
+            : isFr
+            ? 'French'
+            : 'English';
+
+        const interaction = await ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          system_instruction: `You are an expert bilingual (French & English) administrative, HR, legal-correspondence, and visa-letter writer. Draft or polish genuine, polite, embassy/HR-ready formal letters. Never invent false passport numbers, fake financial figures, or forge government stamps/seals — use clear placeholders like [Numéro de passeport] only when a needed detail was not provided. Write the response in ${targetLang} as strictly valid JSON matching the schema. Use clean paragraph breaks (\\n\\n) in body.`,
+          input: JSON.stringify({
+            action: safeAction,
+            letterTemplate: safeTemplate,
+            sender,
+            recipient,
+            city,
+            date,
+            subject,
+            userKeyDetails: safeDetails,
+            existingDraft: safeBody,
+          }),
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: SMART_LETTER_RESULT_SCHEMA,
+          },
+          store: false,
+        });
+
+        const raw = interaction.output_text?.trim();
+        if (!raw) {
+          res.status(502).json({
+            error: isFr ? 'L’IA n’a pas pu rédiger cette lettre.' : 'AI could not draft this letter.',
+          });
+          return;
+        }
+        res.json({ letter: JSON.parse(raw) });
+        return;
+      }
+
+      const safeInstruction = typeof instruction === 'string' ? instruction.slice(0, 2500).trim() : '';
+      const safeFacts = typeof facts === 'string' ? facts.slice(0, 3500).trim() : '';
+      const safeCategory = typeof docCategory === 'string' ? docCategory.slice(0, 80).trim() : 'general';
+      const safeTitle = typeof currentTitle === 'string' ? currentTitle.slice(0, 180).trim() : '';
+      const safeBlocks = Array.isArray(currentBlocks)
+        ? currentBlocks.slice(0, 80).map((b: Record<string, unknown>) => ({
+            type: typeof b?.type === 'string' ? b.type : 'paragraph',
+            text: typeof b?.text === 'string' ? b.text.slice(0, 1500) : '',
+            bold: Boolean(b?.bold),
+            italic: Boolean(b?.italic),
+            align: typeof b?.align === 'string' ? b.align : 'left',
+          }))
+        : [];
+
+      if (!safeInstruction && !safeFacts && !base64Data) {
+        res.status(400).json({
+          error: isFr
+            ? 'Décrivez ce que vous souhaitez créer ou modifier.'
+            : 'Please describe what you would like to create or edit.',
+        });
+        return;
+      }
+
+      const hasAttachment = typeof base64Data === 'string' && base64Data.length > 20;
+      const inputBlocks: Array<
+        | { type: 'image'; mime_type: string; data: string }
+        | { type: 'document'; mime_type: string; data: string }
+        | { type: 'text'; text: string }
+      > = [];
+
+      if (hasAttachment) {
+        const mimeType = resolveServerMimeType(
+          typeof rawMimeType === 'string' ? rawMimeType : '',
+          typeof fileName === 'string' ? fileName : undefined,
+          base64Data
+        );
+        if (mimeType.startsWith('image/') || mimeType === 'application/pdf') {
+          inputBlocks.push(buildMultimodalContent(mimeType, base64Data));
+        }
+      }
+
+      const isGenerateMode = mode === 'generate';
+      const systemInstruction = isGenerateMode
+        ? `You are SWEETO DOCs AI Document Studio — a senior administrative, visa-application, business, and legal-formatting specialist. Given the document category ("${safeCategory}"), user-provided facts, and any optional reference image/PDF, generate a COMPLETE, polished, print-ready structured document in ${isFr ? 'French' : 'English'} (unless the user explicitly requested another language).
+Rules:
+- Use structured blocks: 'heading', 'subheading', 'paragraph', 'bullet', 'divider'.
+- Include realistic formal headers (sender info, date/city, recipient/embassy/authority, subject line, clear body sections, supporting documents list if relevant, and signature block).
+- Never fabricate fake official numbers or forge government stamps/seals/IDs; if a specific personal fact is missing, use a clean bracketed placeholder like [Date de naissance] or [Passport Number] and list those missing items in "checklist".
+- Set applyChanges=true and provide a helpful 1-2 sentence "reply" summarizing what was generated.
+Return strictly valid JSON matching the schema.`
+        : `You are SWEETO DOCs AI Copilot sitting beside a live document editor. The user may either:
+(A) Ask you to MODIFY, REWRITE, TRANSLATE, FORMALIZE, FILL BLANKS, SHORTEN, EXPAND, or REFORMAT the current document -> set applyChanges=true and return the COMPLETE updated "title" and "blocks".
+(B) Ask a QUESTION or ask for REVIEW / ADVICE (e.g. "what documents do I need for a Schengen visa?", "is anything missing?") without changing the document -> set applyChanges=false, answer clearly in "reply", include actionable items in "checklist", and echo back the current title/blocks unchanged.
+- Never forge government stamps, official seals, or counterfeit IDs.
+- Respond in ${isFr ? 'French' : 'English'} unless the user asks to translate or writes in another language.
+Return strictly valid JSON matching the schema.`;
+
+      inputBlocks.push({
+        type: 'text',
+        text: JSON.stringify({
+          mode: isGenerateMode ? 'generate' : 'edit',
+          documentCategory: safeCategory,
+          userInstruction: safeInstruction || undefined,
+          providedFactsAndDetails: safeFacts || undefined,
+          currentDocument: {
+            title: safeTitle,
+            blocks: safeBlocks,
+          },
+        }),
+      });
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-3.5-flash-lite',
+        system_instruction: systemInstruction,
+        input: inputBlocks,
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: DOC_STUDIO_RESULT_SCHEMA,
+        },
+        store: false,
+      });
+
+      const raw = interaction.output_text?.trim();
+      if (!raw) {
+        res.status(502).json({
+          error: isFr
+            ? 'Impossible de générer la réponse IA.'
+            : 'Could not generate AI document response.',
+        });
+        return;
+      }
+
+      const result = JSON.parse(raw);
+      res.json({ result });
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
   return app;
 }
 

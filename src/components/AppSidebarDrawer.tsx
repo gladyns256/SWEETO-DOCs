@@ -19,7 +19,10 @@ import {
   Mail,
   MapPin,
   Plus,
+  Receipt,
   ScanSearch,
+  Shrink,
+  Sparkles,
   UserCircle2,
   UserSquare2,
   Video,
@@ -48,8 +51,19 @@ interface AppSidebarDrawerProps {
   onOpenHeadshotPro?: () => void;
   onOpenSkillsGenerator?: () => void;
   onOpenSummaryGenerator?: () => void;
-  onOpenConverter?: (tool?: 'pdf-to-word' | 'pdf-to-image' | 'image-to-word' | 'image-to-pdf' | 'word-to-pdf' | 'merge-split') => void;
+  onOpenConverter?: (
+    tool?:
+      | 'pdf-to-word'
+      | 'pdf-to-image'
+      | 'image-to-word'
+      | 'image-to-pdf'
+      | 'word-to-pdf'
+      | 'merge-split'
+      | 'compress'
+  ) => void;
   onOpenDocEditor?: () => void;
+  onOpenSmartLetters?: () => void;
+  onOpenInvoiceStudio?: () => void;
   onOpenCareerSuite?: (tab: CareerSuiteTabId) => void;
   trackedJobCount?: number;
   onOpenProfile: () => void;
@@ -84,6 +98,8 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
   onOpenSummaryGenerator,
   onOpenConverter,
   onOpenDocEditor,
+  onOpenSmartLetters,
+  onOpenInvoiceStudio,
   onOpenCareerSuite,
   trackedJobCount = 0,
   onOpenProfile,
@@ -229,6 +245,77 @@ export const AppSidebarDrawer: React.FC<AppSidebarDrawerProps> = ({
               );
             })}
           </nav>
+
+          {/* 6 Studios Command List */}
+          <div className="pt-3 border-t border-blue-100 space-y-0.5">
+            <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-blue-600">
+              {isFr ? 'Les 6 Studios SWEETO' : '6 SWEETO Studios'}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => go(() => onNavigate('documents'))}
+              className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+            >
+              <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="truncate">{isFr ? '01 · CV & Lettres de motivation' : '01 · CVs & Cover Letters'}</span>
+            </button>
+
+            {onOpenDocEditor && (
+              <button
+                type="button"
+                onClick={() => go(onOpenDocEditor)}
+                className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+              >
+                <FileEdit className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="truncate">{isFr ? '02 · Éditeur IA (Word, PDF, OCR)' : '02 · AI Word, PDF & OCR Editor'}</span>
+              </button>
+            )}
+
+            {onOpenSmartLetters && (
+              <button
+                type="button"
+                onClick={() => go(onOpenSmartLetters)}
+                className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+              >
+                <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="truncate">{isFr ? '03 · Courriers & Visa (IA)' : '03 · Smart & Visa Letters'}</span>
+              </button>
+            )}
+
+            {onOpenInvoiceStudio && (
+              <button
+                type="button"
+                onClick={() => go(onOpenInvoiceStudio)}
+                className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+              >
+                <Receipt className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="truncate">{isFr ? '04 · Facture, Devis & Reçu' : '04 · Invoices & Receipts'}</span>
+              </button>
+            )}
+
+            {onOpenHeadshotPro && (
+              <button
+                type="button"
+                onClick={() => go(onOpenHeadshotPro)}
+                className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+              >
+                <UserSquare2 className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="truncate">{isFr ? '05 · Photo Minute (ID/Passeport)' : '05 · Photo Minute (ID/Passport)'}</span>
+              </button>
+            )}
+
+            {onOpenConverter && (
+              <button
+                type="button"
+                onClick={() => go(() => onOpenConverter('compress'))}
+                className="w-full px-3 py-2 rounded-md text-left text-xs font-semibold text-slate-800 hover:bg-blue-50/70 hover:text-blue-700 flex items-center gap-2.5 transition-colors"
+              >
+                <Shrink className="w-4 h-4 text-blue-600 shrink-0" />
+                <span className="truncate">{isFr ? '06 · Outils PDF & Compresseur' : '06 · PDF & Compress Tools'}</span>
+              </button>
+            )}
+          </div>
 
           {/* Prepare Your Application Tools */}
           <div className="pt-3 border-t border-blue-100 space-y-0.5">

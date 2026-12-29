@@ -18,9 +18,11 @@ import {
   LayoutList,
   Loader2,
   Menu,
+  Receipt,
   RefreshCw,
   ScanSearch,
   ShieldCheck,
+  Shrink,
   Sparkles,
   Upload,
   UserCircle2,
@@ -86,8 +88,11 @@ interface HomeLandingPageProps {
       | 'image-to-pdf'
       | 'word-to-pdf'
       | 'merge-split'
+      | 'compress'
   ) => void;
   onOpenDocEditor?: () => void;
+  onOpenSmartLetters?: () => void;
+  onOpenInvoiceStudio?: () => void;
   onOpenCareerSuite?: (tab: CareerSuiteTabId) => void;
   authUser?: { id: string; displayName: string; email: string } | null;
   onOpenAuth?: (mode: 'login' | 'signup') => void;
@@ -183,6 +188,8 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
   onOpenSummaryGenerator,
   onOpenConverter,
   onOpenDocEditor,
+  onOpenSmartLetters,
+  onOpenInvoiceStudio,
   onOpenCareerSuite,
   authUser,
   onOpenAuth,
@@ -1044,8 +1051,48 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                   )}
                 </div>
 
-                {/* Tactile Quick-Jump Workspace Chips */}
+                {/* Tactile Quick-Jump 6-Studio Workspace Chips */}
                 <div className="mt-7 pt-5 border-t border-slate-200/75 flex flex-wrap items-center gap-2">
+                  {onOpenDocEditor && (
+                    <button
+                      type="button"
+                      onClick={onOpenDocEditor}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-blue-200 hover:border-blue-500 hover:bg-blue-50/70 text-xs font-bold text-[#071738] transition-all duration-200 whitespace-nowrap"
+                    >
+                      <FileEdit className="w-3.5 h-3.5 text-blue-600" />
+                      <span>{isFr ? 'Éditeur IA PDF / Word' : 'AI PDF / Word Editor'}</span>
+                    </button>
+                  )}
+                  {onOpenSmartLetters && (
+                    <button
+                      type="button"
+                      onClick={onOpenSmartLetters}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-blue-200 hover:border-blue-500 hover:bg-blue-50/70 text-xs font-bold text-[#071738] transition-all duration-200 whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                      <span>{isFr ? 'Courriers & Visa IA' : 'Smart & Visa Letters'}</span>
+                    </button>
+                  )}
+                  {onOpenInvoiceStudio && (
+                    <button
+                      type="button"
+                      onClick={onOpenInvoiceStudio}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/70 text-xs font-bold text-[#071738] transition-all duration-200 whitespace-nowrap"
+                    >
+                      <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>{isFr ? 'Facture / Devis / Reçu' : 'Invoice / Receipt'}</span>
+                    </button>
+                  )}
+                  {onOpenHeadshotPro && (
+                    <button
+                      type="button"
+                      onClick={onOpenHeadshotPro}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/60 text-xs font-bold text-[#071738] transition-all duration-200 whitespace-nowrap"
+                    >
+                      <UserSquare2 className="w-3.5 h-3.5 text-blue-600" />
+                      <span>{isFr ? 'Photo Minute (ID)' : 'Photo Minute (ID)'}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onOpenWorkspace('library')}
@@ -1281,6 +1328,163 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                   </span>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 6 CLEAR STUDIOS COMMAND GRID + MOBILE MONEY TRUST STRIP */}
+        <section
+          aria-label={isFr ? 'Les 6 Studios SWEETO DOCs' : '6 SWEETO DOCs Studios'}
+          className="bg-gradient-to-b from-[#F5F9FF] to-white py-14 sm:py-18 border-b border-slate-200/70"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 mb-3">
+                  <span>{isFr ? '6 Studios Tout-en-Un' : '6 All-in-One Studios'}</span>
+                </div>
+                <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#071738]">
+                  {isFr
+                    ? 'Créez, éditez et imprimez tout document ou photo d’identité en quelques minutes.'
+                    : 'Create, edit & print any document or ID photo in minutes.'}
+                </h2>
+                <p className="mt-2 text-sm sm:text-base text-slate-600 font-medium max-w-2xl">
+                  {isFr
+                    ? 'Commencez gratuitement sans inscription. Payez uniquement au téléchargement ou avec le Pass 24h Illimité (Wave, Orange Money, MTN MoMo, Moov Money, Carte).'
+                    : 'Start free with no sign-up. Pay only when downloading or unlock the 24-Hour Unlimited Pass (Wave, Orange Money, MTN MoMo, Moov Money & Cards).'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {[
+                {
+                  num: '01',
+                  title: isFr ? 'CV & Lettres de motivation' : 'CVs & Cover Letters',
+                  desc: isFr
+                    ? '54+ modèles métiers ATS, rédaction IA et aperçu A4/Lettre en direct.'
+                    : '54+ ATS profession templates, AI bullet enhancer & live A4 preview.',
+                  icon: FilePenLine,
+                  accent: 'bg-blue-600 text-white',
+                  badge: isFr ? '54+ modèles' : '54+ templates',
+                  onClick: () => onOpenWorkspace('documents'),
+                },
+                {
+                  num: '02',
+                  title: isFr ? 'Éditeur IA · Word, PDF & OCR' : 'AI Word, PDF & OCR Editor',
+                  desc: isFr
+                    ? 'Modifiez texte Word, cliquez les mots scannés (OCR), signez, insérez photo/tampon ou demandez à l’IA.'
+                    : 'Edit Word text, click scanned words (OCR), sign, insert photos/stamps, or let AI draft completely.',
+                  icon: FileEdit,
+                  accent: 'bg-[#071738] text-sky-200',
+                  badge: 'IA + OCR',
+                  onClick: () => onOpenDocEditor?.(),
+                },
+                {
+                  num: '03',
+                  title: isFr ? 'Courriers & Lettres Visa (IA)' : 'Smart & Visa Letter Creator',
+                  desc: isFr
+                    ? 'Lettres Visa, invitation, prise en charge, stage, démission, préavis & attestation sur l’honneur.'
+                    : 'Visa cover/invitation/sponsorship letters, internship, resignation, tenancy & sworn statements.',
+                  icon: Sparkles,
+                  accent: 'bg-indigo-600 text-white',
+                  badge: isFr ? '14 modèles Visa & RH' : '14 Visa & HR kits',
+                  onClick: () => onOpenSmartLetters?.(),
+                },
+                {
+                  num: '04',
+                  title: isFr ? 'Facture, Devis & Reçu' : 'Invoices, Quotes & Receipts',
+                  desc: isFr
+                    ? 'Calculs automatiques FCFA/EUR/USD, logo, TVA, tampon PAYÉ et partage WhatsApp.'
+                    : 'Auto-math in FCFA/EUR/USD, logo, tax, PAID stamp, PDF & instant WhatsApp share.',
+                  icon: Receipt,
+                  accent: 'bg-emerald-600 text-white',
+                  badge: 'FCFA · WhatsApp',
+                  onClick: () => onOpenInvoiceStudio?.(),
+                },
+                {
+                  num: '05',
+                  title: isFr ? 'Photo Minute (Passeport & ID)' : 'Photo Minute (Passport & ID)',
+                  desc: isFr
+                    ? 'Recadrage biométrique 35×45mm / 2×2", fond blanc/bleu auto et planche 4/6/8 photos.'
+                    : 'Biometric 35×45mm / 2×2" crop, white/blue background & printable 4/6/8 photo sheets.',
+                  icon: UserSquare2,
+                  accent: 'bg-sky-600 text-white',
+                  badge: '300 DPI · CNI/Visa',
+                  onClick: () => onOpenHeadshotPro?.(),
+                },
+                {
+                  num: '06',
+                  title: isFr ? 'Boîte à Outils PDF & Images' : 'Everyday PDF & Image Tools',
+                  desc: isFr
+                    ? 'Compresseur WhatsApp (<200 Ko) gratuit, Fusionner, Diviser, PDF ↔ Word & Images.'
+                    : 'Free WhatsApp compressor (<200KB), Merge, Split, PDF ↔ Word & Image converters.',
+                  icon: Shrink,
+                  accent: 'bg-slate-800 text-white',
+                  badge: isFr ? 'Compresseur gratuit' : 'Free compressor',
+                  onClick: () => onOpenConverter?.('compress'),
+                },
+              ].map((studio) => {
+                const Icon = studio.icon;
+                return (
+                  <button
+                    key={studio.num}
+                    type="button"
+                    onClick={studio.onClick}
+                    className="group text-left rounded-3xl bg-white border border-slate-200/90 hover:border-blue-400 p-6 shadow-[0_12px_34px_-22px_rgba(7,23,56,0.16)] hover:shadow-[0_24px_54px_-20px_rgba(18,69,181,0.24)] hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between gap-5"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`w-11 h-11 rounded-2xl ${studio.accent} flex items-center justify-center shadow-sm`}>
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[10.5px] font-extrabold">
+                            {studio.badge}
+                          </span>
+                          <span className="font-mono text-xs font-extrabold text-slate-300">
+                            {studio.num}
+                          </span>
+                        </div>
+                      </div>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-extrabold text-[#071738] group-hover:text-blue-700 transition-colors">
+                          {studio.title}
+                        </h3>
+                        <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                          {studio.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-blue-700">
+                      <span>{isFr ? 'Ouvrir le studio' : 'Open studio'}</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Honest Upfront Pricing & Mobile Money Trust Strip */}
+            <div className="rounded-2xl bg-[#071738] text-white px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+                <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                <span>
+                  {isFr
+                    ? 'Aperçu gratuit · 600 FCFA / document ou Pass 24h Illimité à 1 000 FCFA'
+                    : 'Free preview · 600 FCFA / download or 24-Hour Unlimited Pass for 1,000 FCFA'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
+                {['Wave', 'Orange Money', 'MTN MoMo', 'Moov Money', 'Visa / Mastercard'].map((pm) => (
+                  <span
+                    key={pm}
+                    className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-blue-100"
+                  >
+                    {pm}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </section>

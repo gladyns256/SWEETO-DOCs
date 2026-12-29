@@ -23,8 +23,10 @@ import { CountryResidenceModal } from './components/CountryResidenceModal';
 import { CoverLetterEditor } from './components/CoverLetterEditor';
 import { CoverLetterPreview } from './components/CoverLetterPreview';
 import { CVDocumentPreview } from './components/CVDocumentPreview';
-import { ConverterToolId, DocumentConverterModal } from './components/DocumentConverterModal';
+import { DocumentConverterModal, ConverterToolId } from './components/DocumentConverterModal';
 import { DocumentEditorModal, DocumentEditorSeed } from './components/DocumentEditorModal';
+import { InvoiceStudioModal } from './components/InvoiceStudioModal';
+import { SmartLetterStudioModal } from './components/SmartLetterStudioModal';
 import { FreeCVToolsModal, FreeCVToolTab } from './components/FreeCVToolsModal';
 import { HeadshotProModal } from './components/HeadshotProModal';
 import { HomeLandingPage } from './components/HomeLandingPage';
@@ -89,6 +91,7 @@ import {
   isExtractedTemplateLocked,
   isLayoutTemplateLocked,
   isProfessionTemplateLocked,
+  PASS_24H_PRICE_FCFA,
   PRO_CV_TEMPLATE_LIMIT,
   PRO_DAILY_UPLOAD_LIMIT,
   PRO_LETTER_TEMPLATE_LIMIT,
@@ -472,13 +475,23 @@ export default function App() {
     open: boolean;
     docId: string;
     documentTitle: string;
-    documentKind: 'cv' | 'letter';
+    documentKind: 'cv' | 'letter' | 'document';
     actionLabel: string;
     isPrint: boolean;
     execute: () => void | Promise<void>;
   } | null>(null);
+  const [pass24hUntil, setPass24hUntil] = useState<number>(() => {
+    try {
+      const raw = Number(localStorage.getItem('sweeto_pass24h_until') || '0');
+      return Number.isFinite(raw) ? raw : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [resignationModalOpen, setResignationModalOpen] = useState(false);
+  const [smartLetterStudioOpen, setSmartLetterStudioOpen] = useState(false);
+  const [invoiceStudioOpen, setInvoiceStudioOpen] = useState(false);
   const [headshotModalOpen, setHeadshotModalOpen] = useState(false);
   const [freeToolTab, setFreeToolTab] = useState<FreeCVToolTab | null>(null);
   const [converterTool, setConverterTool] = useState<ConverterToolId | null>(null);
@@ -798,12 +811,13 @@ export default function App() {
     (
       docId: string,
       documentTitle: string,
-      documentKind: 'cv' | 'letter',
+      documentKind: 'cv' | 'letter' | 'document',
       actionLabel: string,
       isPrint: boolean,
       execute: () => void | Promise<void>
     ) => {
-      if (proUnlocked || paidExportIds.includes(docId)) {
+      const has24hPass = pass24hUntil > Date.now();
+      if (proUnlocked || has24hPass || paidExportIds.includes(docId)) {
         void execute();
         return;
       }
@@ -818,8 +832,27 @@ export default function App() {
         execute,
       });
     },
-    [proUnlocked, paidExportIds, s.untitledCv, s.untitledLetter]
+    [proUnlocked, pass24hUntil, paidExportIds, s.untitledCv, s.untitledLetter]
   );
+
+  const handleActivate24hPass = () => {
+    if (!exportPaymentModal) return;
+    const { execute } = exportPaymentModal;
+    const until = Date.now() + 24 * 60 * 60 * 1000;
+    setPass24hUntil(until);
+    try {
+      localStorage.setItem('sweeto_pass24h_until', String(until));
+    } catch {
+      // Ignore storage quota
+    }
+    setExportPaymentModal(null);
+    showToast(
+      locale === 'fr'
+        ? `Pass 24h Illimité activé (${PASS_24H_PRICE_FCFA.toLocaleString('fr-FR')} FCFA) — tous vos téléchargements et impressions sont débloqués !`
+        : `24-Hour Unlimited Pass active (${PASS_24H_PRICE_FCFA.toLocaleString('en-US')} FCFA) — all downloads & prints unlocked!`
+    );
+    void execute();
+  };
 
   const handleConfirmExportPayment = () => {
     if (!exportPaymentModal) return;
@@ -3203,6 +3236,8 @@ export default function App() {
               onOpenSummaryGenerator={() => setFreeToolTab('summary')}
               onOpenConverter={(tool = 'pdf-to-word') => setConverterTool(tool)}
               onOpenDocEditor={() => setDocEditorSeed({ mode: 'hub' })}
+              onOpenSmartLetters={() => setSmartLetterStudioOpen(true)}
+              onOpenInvoiceStudio={() => setInvoiceStudioOpen(true)}
               onOpenCareerSuite={(tab) => setCareerSuiteTab(tab)}
               trackedJobCount={trackedJobs.length}
               authUser={authUser}
@@ -3813,6 +3848,8 @@ export default function App() {
           onOpenSummaryGenerator={() => setFreeToolTab('summary')}
           onOpenConverter={(tool = 'pdf-to-word') => setConverterTool(tool)}
           onOpenDocEditor={() => setDocEditorSeed({ mode: 'hub' })}
+          onOpenSmartLetters={() => setSmartLetterStudioOpen(true)}
+          onOpenInvoiceStudio={() => setInvoiceStudioOpen(true)}
           onOpenCareerSuite={(tab) => setCareerSuiteTab(tab)}
           trackedJobCount={trackedJobs.length}
           onOpenProfile={() => navigateTo('profile')}
@@ -3853,6 +3890,7 @@ export default function App() {
             actionLabel={exportPaymentModal.actionLabel}
             isPrint={exportPaymentModal.isPrint}
             onPayAndProceed={handleConfirmExportPayment}
+            onActivate24hPass={handleActivate24hPass}
             onUpgradePro={() => {
               setExportPaymentModal(null);
               requestUnlock(exportPaymentModal.documentTitle, 'export');
@@ -4186,12 +4224,42 @@ export default function App() {
           />
         )}
 
-        {/* Interactive Word & PDF Editor Modal */}
+        {/* Interactive Word, PDF, Image & OCR AI Editor Modal */}
         {docEditorSeed && (
           <DocumentEditorModal
             locale={locale}
             seed={docEditorSeed}
+            onRequestPaidExport={(docId, title, actionLabel, isPrint, execute) =>
+              runPaidExportAction(docId, title, 'document', actionLabel, isPrint, execute)
+            }
             onClose={() => setDocEditorSeed(null)}
+            onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
+          />
+        )}
+
+        {/* Studio 03: Smart Letter Creator (Courriers, Visa, HR, Housing & Admin) */}
+        {smartLetterStudioOpen && (
+          <SmartLetterStudioModal
+            locale={locale}
+            profileDefaults={profileDefaults}
+            onToggleLocale={handleToggleLocale}
+            onRequestPaidExport={(docId, title, actionLabel, isPrint, execute) =>
+              runPaidExportAction(docId, title, 'letter', actionLabel, isPrint, execute)
+            }
+            onClose={() => setSmartLetterStudioOpen(false)}
+            onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
+          />
+        )}
+
+        {/* Studio 04: Invoice, Quote & Receipt Maker (Facture, Devis & Reçu) */}
+        {invoiceStudioOpen && (
+          <InvoiceStudioModal
+            locale={locale}
+            profileDefaults={profileDefaults}
+            onRequestPaidExport={(docId, title, actionLabel, isPrint, execute) =>
+              runPaidExportAction(docId, title, 'document', actionLabel, isPrint, execute)
+            }
+            onClose={() => setInvoiceStudioOpen(false)}
             onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
           />
         )}

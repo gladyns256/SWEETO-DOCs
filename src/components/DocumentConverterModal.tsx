@@ -15,11 +15,13 @@ import {
   Loader2,
   RefreshCw,
   Scissors,
+  Shrink,
   Trash2,
   Upload,
   X,
   ZoomIn,
 } from 'lucide-react';
+import { PDFDocument } from 'pdf-lib';
 import { UILocale } from '../types/cv';
 import {
   convertImagesToPdf,
@@ -35,6 +37,7 @@ import {
   RenderedPdfPageImage,
   renderPdfFirstPageThumbnail,
   renderPdfToImages,
+  triggerBlobDownload,
   triggerDataUrlDownload,
 } from '../utils/documentConverter';
 
@@ -46,7 +49,8 @@ export type ConverterToolId =
   | 'image-to-word'
   | 'image-to-pdf'
   | 'word-to-pdf'
-  | 'merge-split';
+  | 'merge-split'
+  | 'compress';
 
 interface DocumentConverterModalProps {
   initialTool?: ConverterToolId;
@@ -163,6 +167,17 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   const [splitSpec, setSplitSpec] = useState('1-2');
   const [splitPageThumbs, setSplitPageThumbs] = useState<RenderedPdfPageImage[]>([]);
 
+  // Free Compress PDF / Image State (WhatsApp / <200KB / <500KB)
+  const [compressFile, setCompressFile] = useState<File | null>(null);
+  const [compressLevel, setCompressLevel] = useState<'whatsapp' | 'balanced' | 'high'>('whatsapp');
+  const [compressResult, setCompressResult] = useState<{
+    blob: Blob;
+    filename: string;
+    originalBytes: number;
+    compressedBytes: number;
+    previewUrl?: string;
+  } | null>(null);
+
   const inputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -249,6 +264,11 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
       id: 'merge-split',
       label: isFr ? 'Fusionner / Diviser PDF' : 'Merge & Split PDF',
       icon: FileStack,
+    },
+    {
+      id: 'compress',
+      label: isFr ? 'Compresser (Gratuit)' : 'Compress (Free)',
+      icon: Shrink,
     },
   ];
 
@@ -666,6 +686,121 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
     return copy;
   };
 
+  const handleCompressUpload = async (file: File, level = compressLevel) => {
+    resetMessages();
+    if (file.size > MAX_FILE_BYTES * 2) {
+      setError(isFr ? 'Fichier trop volumineux (max 20 Mo).' : 'File exceeds 20 MB limit.');
+      return;
+    }
+    setCompressFile(file);
+    setCompressResult(null);
+    setBusy(true);
+    setStatusText(
+      isFr ? 'Compression optimisée en cours...' : 'Compressing file in browser...'
+    );
+
+    try {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+      if (!isPdf && !isImg) {
+        throw new Error(
+          isFr
+            ? 'Importez un fichier PDF ou une image (JPG, PNG, WebP).'
+            : 'Please upload a PDF or image (JPG, PNG, WebP).'
+        );
+      }
+
+      if (isImg) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || ''));
+          r.onerror = () => reject(new Error('Read error'));
+          r.readAsDataURL(file);
+        });
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Image load error'));
+          el.src = dataUrl;
+        });
+
+        const maxDim = level === 'whatsapp' ? 1024 : level === 'balanced' ? 1500 : 2048;
+        const quality = level === 'whatsapp' ? 0.58 : level === 'balanced' ? 0.75 : 0.88;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas error');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const blob = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('Compression failed'))),
+            'image/jpeg',
+            quality
+          );
+        });
+        const previewUrl = trackObjectUrl(URL.createObjectURL(blob));
+        const base = file.name.replace(/\.[^.]+$/, '') || 'image';
+        setCompressResult({
+          blob,
+          filename: `${base}-compressed.jpg`,
+          originalBytes: file.size,
+          compressedBytes: blob.size,
+          previewUrl,
+        });
+      } else {
+        const scale = level === 'whatsapp' ? 1.05 : level === 'balanced' ? 1.35 : 1.7;
+        const pages = await renderPdfToImages(file, 'jpeg', scale, (cur, tot) =>
+          setStatusText(
+            isFr
+              ? `Compression de la page ${cur} sur ${tot}...`
+              : `Compressing page ${cur} of ${tot}...`
+          )
+        );
+        const outPdf = await PDFDocument.create();
+        for (const p of pages) {
+          const res = await fetch(p.dataUrl);
+          const jpgBytes = new Uint8Array(await res.arrayBuffer());
+          const img = await outPdf.embedJpg(jpgBytes);
+          const page = outPdf.addPage([595.28, Math.max(240, (p.height / p.width) * 595.28)]);
+          page.drawImage(img, {
+            x: 0,
+            y: 0,
+            width: page.getWidth(),
+            height: page.getHeight(),
+          });
+        }
+        const pdfBytes = await outPdf.save({ useObjectStreams: true });
+        const blob = new Blob([new Uint8Array(pdfBytes)], { type: 'application/pdf' });
+        const base = file.name.replace(/\.[^.]+$/, '') || 'document';
+        setCompressResult({
+          blob,
+          filename: `${base}-compressed.pdf`,
+          originalBytes: file.size,
+          compressedBytes: blob.size,
+          previewUrl: pages[0]?.dataUrl,
+        });
+      }
+
+      setSuccessMsg(
+        isFr
+          ? 'Fichier compressé gratuitement — prêt à envoyer sur WhatsApp ou un portail en ligne !'
+          : 'Compressed free — ready to send via WhatsApp or upload to online portals!'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Compression failed.');
+    } finally {
+      setBusy(false);
+      setStatusText('');
+    }
+  };
+
   const toolDescriptions: Record<ConverterToolId, string> = {
     'pdf-to-word': isFr
       ? 'Transformez un PDF en .docx structuré et modifiable'
@@ -685,6 +820,9 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
     'merge-split': isFr
       ? 'Fusionnez plusieurs PDF ou extrayez des pages précises'
       : 'Merge multiple PDFs or extract selected pages',
+    compress: isFr
+      ? 'Réduisez un PDF ou une photo pour WhatsApp / portails (<200 Ko) — 100% gratuit'
+      : 'Shrink any PDF or image for WhatsApp / portals (<200KB) — 100% free',
   };
 
   const renderAllToolsGrid = () => (
@@ -2176,6 +2314,157 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                     </div>
                   )}
                 </>
+              )}
+            </div>
+          )}
+
+          {/* TOOL 7: FREE COMPRESS PDF / IMAGE (WhatsApp & Online Portals) */}
+          {tool === 'compress' && (
+            <div className="space-y-5">
+              <input
+                id="conv-compress-input"
+                type="file"
+                accept="application/pdf,.pdf,image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void handleCompressUpload(f);
+                }}
+              />
+
+              {!compressFile ? (
+                renderEmptyDropzone({
+                  icon: Shrink,
+                  title: isFr
+                    ? 'Compresser un PDF ou une Image (100% Gratuit)'
+                    : 'Compress PDF or Image (100% Free)',
+                  subtitle: isFr
+                    ? 'Réduisez instantanément le poids de vos PDF et photos pour WhatsApp, e-mails et portails de visa/inscription.'
+                    : 'Instantly shrink PDFs and photos for WhatsApp, email, and strict visa/school upload limits.',
+                  buttonLabel: isFr ? 'Choisir un PDF ou une image' : 'Choose PDF or Image',
+                  hint: isFr
+                    ? 'PDF, JPG, PNG, WebP · Traitement local sécurisé dans votre navigateur'
+                    : 'PDF, JPG, PNG, WebP · Processed securely right in your browser',
+                  htmlFor: 'conv-compress-input',
+                  onDropFiles: (files) => {
+                    if (files[0]) void handleCompressUpload(files[0]);
+                  },
+                  optionsRow: (
+                    <div className="inline-flex rounded-full bg-slate-100 p-1 text-xs font-bold">
+                      {(
+                        [
+                          ['whatsapp', isFr ? 'Extrême (WhatsApp / <200 Ko)' : 'Extreme (WhatsApp / <200KB)'],
+                          ['balanced', isFr ? 'Recommandé' : 'Recommended'],
+                          ['high', isFr ? 'Haute qualité' : 'High Quality'],
+                        ] as const
+                      ).map(([lvl, label]) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setCompressLevel(lvl)}
+                          className={`px-3.5 py-1.5 rounded-full transition-colors ${
+                            compressLevel === lvl
+                              ? 'bg-[#071738] text-white'
+                              : 'text-slate-600 hover:text-[#071738]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  ),
+                })
+              ) : (
+                <div className="rounded-3xl bg-white border border-slate-200/85 p-6 shadow-md space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-extrabold text-[#071738]">{compressFile.name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {isFr ? 'Taille originale :' : 'Original size:'}{' '}
+                        <span className="font-mono font-bold">
+                          {(compressFile.size / 1024).toFixed(0)} Ko
+                        </span>
+                        {compressResult && (
+                          <>
+                            {' → '}
+                            <span className="font-mono font-extrabold text-emerald-700">
+                              {(compressResult.compressedBytes / 1024).toFixed(0)} Ko
+                            </span>
+                            {' ('}
+                            {Math.max(
+                              0,
+                              Math.round(
+                                (1 - compressResult.compressedBytes / Math.max(1, compressResult.originalBytes)) *
+                                  100
+                              )
+                            )}
+                            % {isFr ? 'réduit' : 'smaller'})
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          ['whatsapp', 'WhatsApp'],
+                          ['balanced', isFr ? 'Équilibré' : 'Balanced'],
+                          ['high', 'HD'],
+                        ] as const
+                      ).map(([lvl, label]) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setCompressLevel(lvl);
+                            void handleCompressUpload(compressFile, lvl);
+                          }}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                            compressLevel === lvl
+                              ? 'bg-[#071738] border-[#071738] text-white'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-blue-50'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <label
+                        htmlFor="conv-compress-input"
+                        className="px-3.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                      >
+                        {isFr ? 'Autre fichier' : 'Another file'}
+                      </label>
+                    </div>
+                  </div>
+
+                  {compressResult?.previewUrl && (
+                    <div className="flex justify-center bg-[#F4F8FF] rounded-2xl p-4 border border-blue-100">
+                      <img
+                        src={compressResult.previewUrl}
+                        alt="Compressed preview"
+                        className="max-h-72 object-contain rounded-lg shadow-sm bg-white"
+                      />
+                    </div>
+                  )}
+
+                  {compressResult && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => triggerBlobDownload(compressResult.blob, compressResult.filename)}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>
+                          {isFr ? 'Télécharger gratuitement' : 'Download Free'} (
+                          {(compressResult.compressedBytes / 1024).toFixed(0)} KB)
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}

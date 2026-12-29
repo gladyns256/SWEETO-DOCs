@@ -30,6 +30,7 @@ export type UserPlanTier = 'free' | 'pro' | 'yearly';
 
 export const FREE_UPLOAD_LIMIT = 2;
 export const SINGLE_EXPORT_PRICE_FCFA = 600;
+export const PASS_24H_PRICE_FCFA = 1000;
 
 export const PRO_MONTHLY_PRICE_FCFA = 5000;
 export const PRO_CV_TEMPLATE_LIMIT = 20;
