@@ -90,8 +90,8 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
         title={btnLabel}
         aria-label={btnLabel}
         aria-expanded={open}
-        className={`relative flex items-center justify-center rounded-md border transition-colors shrink-0 ${
-          compact ? 'w-9 h-9' : 'w-10 h-10'
+        className={`relative flex items-center justify-center rounded-full sm:rounded-md border transition-colors shrink-0 ${
+          compact ? 'w-8 h-8 sm:w-9 sm:h-9' : 'w-9 h-9 sm:w-10 sm:h-10'
         } ${
           open
             ? 'border-blue-400 bg-blue-50 text-blue-700'

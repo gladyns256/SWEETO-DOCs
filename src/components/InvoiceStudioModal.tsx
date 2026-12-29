@@ -613,21 +613,22 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
       className="fixed inset-0 z-50 bg-[#F4F7FC] flex flex-col overflow-hidden"
     >
       {/* Top Header */}
-      <header className="shrink-0 h-14 sm:h-16 px-3 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="shrink-0 h-14 sm:h-16 px-2.5 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#071738]"
+            aria-label={isFr ? 'Retour' : 'Back'}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#071738] shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">{isFr ? 'Retour' : 'Back'}</span>
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-              <Receipt className="w-4 h-4" />
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <Receipt className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
-            <div className="min-w-0">
+            <div className="hidden md:block min-w-0">
               <h1 className="text-sm sm:text-base font-extrabold text-[#071738] truncate">
                 {isFr ? 'Studio 04 · Facture, Devis & Reçu' : 'Studio 04 · Invoice, Quote & Receipt'}
               </h1>
@@ -636,8 +637,8 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
         </div>
 
         {/* Document Type Switch */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex rounded-xl bg-slate-100 p-0.5 text-xs font-bold">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex rounded-xl bg-slate-100 p-0.5 text-[11px] sm:text-xs font-bold">
             {(
               [
                 ['invoice', isFr ? 'Facture' : 'Invoice'],
@@ -649,7 +650,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                 key={k}
                 type="button"
                 onClick={() => switchDocKind(k)}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg transition-all ${
+                className={`px-2 sm:px-3.5 py-1.5 rounded-lg transition-all ${
                   docKind === k ? 'bg-[#071738] text-white shadow-xs' : 'text-slate-600 hover:text-[#071738]'
                 }`}
               >

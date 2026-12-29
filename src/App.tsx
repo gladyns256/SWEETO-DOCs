@@ -2788,22 +2788,22 @@ export default function App() {
         {/* Fixed Sticky Blue & White Top Bar (Hidden on Public Home & Auth Pages) */}
         {view !== 'landing' && view !== 'auth' && (
           <header
-            className={`fixed top-0 inset-x-0 z-40 h-14 bg-white/95 backdrop-blur-sm text-slate-900 px-3 sm:px-5 border-b border-blue-100 ${
+            className={`fixed top-0 inset-x-0 z-40 h-14 bg-white/95 backdrop-blur-sm text-slate-900 px-2.5 sm:px-5 border-b border-blue-100 ${
               isCenteredBar
-                ? 'grid grid-cols-[1fr_auto_1fr] items-center gap-3'
-                : 'flex items-center justify-between gap-4'
+                ? 'flex items-center justify-between gap-2 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-3'
+                : 'flex items-center justify-between gap-1.5 sm:gap-4'
             }`}
           >
             {/* Left Zone: Sidebar Button on Hub Views · Back Button on Profile/Editors/Previews */}
-            <div className={`flex items-center gap-2 shrink-0 ${isCenteredBar ? 'justify-self-start' : ''}`}>
+            <div className={`flex items-center gap-1.5 sm:gap-2 shrink-0 ${isCenteredBar ? 'sm:justify-self-start' : ''}`}>
               {isHubView ? (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
                   aria-label={locale === 'fr' ? 'Ouvrir le menu latéral' : 'Open sidebar menu'}
-                  className="w-10 h-10 flex items-center justify-center rounded-md border border-blue-100 bg-white text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 transition-colors"
+                  className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-md border border-blue-100 bg-white text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 transition-colors"
                 >
-                  <Menu className="w-5 h-5" />
+                  <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               ) : (
                 <button
@@ -2811,7 +2811,7 @@ export default function App() {
                   onClick={handleHeaderBack}
                   title={locale === 'fr' ? 'Retour' : 'Back'}
                   aria-label={locale === 'fr' ? 'Retour' : 'Back'}
-                  className="h-9 px-2.5 flex items-center justify-center gap-1.5 rounded-md border border-blue-100 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 text-xs font-medium transition-colors whitespace-nowrap"
+                  className="h-8 sm:h-9 px-2 sm:px-2.5 flex items-center justify-center gap-1.5 rounded-md border border-blue-100 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 text-xs font-medium transition-colors whitespace-nowrap"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span className="hidden sm:inline">{locale === 'fr' ? 'Retour' : 'Back'}</span>
@@ -2822,7 +2822,7 @@ export default function App() {
             {/* Center Zone: App Name on Hub Views · Profile Title · Document Title on Editors */}
             <div
               className={`flex items-center justify-center gap-1.5 min-w-0 overflow-hidden ${
-                isCenteredBar ? 'justify-self-center' : 'flex-1 max-w-md px-1'
+                isCenteredBar ? 'sm:justify-self-center flex-1 sm:flex-none' : 'flex-1 max-w-md px-0.5 sm:px-1'
               }`}
             >
               {isHubView ? (
@@ -2830,12 +2830,12 @@ export default function App() {
                   type="button"
                   onClick={() => navigateTo('landing')}
                   title={locale === 'fr' ? "Page d'accueil" : 'Home page'}
-                  className="inline-flex items-center gap-2 font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#0F244D] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 font-serif text-[15px] sm:text-xl font-semibold tracking-tight text-[#0F244D] whitespace-nowrap min-w-0"
                 >
-                  <span className="w-7 h-7 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4 text-white" />
+                  <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-blue-600 flex items-center justify-center shrink-0">
+                    <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
                   </span>
-                  <span>SWEETO DOCs</span>
+                  <span className="truncate">SWEETO DOCs</span>
                 </button>
               ) : isProfileView ? (
                 <span className="font-serif text-base sm:text-lg font-semibold text-[#0F244D] whitespace-nowrap">
@@ -2884,8 +2884,8 @@ export default function App() {
 
             {/* Right Zone: Profile Logo on Hub · Home Link on Profile · Options + Export PDF on Editors */}
             <div
-              className={`flex items-center gap-1.5 sm:gap-2 shrink-0 relative ${
-                isCenteredBar ? 'justify-self-end' : ''
+              className={`flex items-center gap-1 sm:gap-2 shrink-0 relative ${
+                isCenteredBar ? 'sm:justify-self-end' : ''
               }`}
             >
               <NotificationToggle
@@ -2896,7 +2896,7 @@ export default function App() {
                 onMarkRead={handleMarkNotificationRead}
                 onMarkAllRead={handleMarkAllNotificationsRead}
                 onClearAll={handleClearNotifications}
-                compact={!isHubView}
+                compact
               />
               {isHubView ? (
                 <button
@@ -2904,7 +2904,7 @@ export default function App() {
                   onClick={() => navigateTo('profile')}
                   title={locale === 'fr' ? 'Mon profil / compte' : 'Profile / Account'}
                   aria-label={locale === 'fr' ? 'Mon profil / compte' : 'Profile / Account'}
-                  className="w-10 h-10 rounded-full border border-blue-100 bg-blue-50/70 hover:border-blue-400 hover:bg-blue-100 text-blue-700 flex items-center justify-center overflow-hidden transition-colors shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-blue-100 bg-blue-50/70 hover:border-blue-400 hover:bg-blue-100 text-blue-700 flex items-center justify-center overflow-hidden transition-colors shrink-0"
                 >
                   {profileDefaults.photoUrl ? (
                     <img
@@ -2950,7 +2950,7 @@ export default function App() {
                         : 'AI Review (missing skills, formatting & job tailoring)'
                     }
                     aria-label={locale === 'fr' ? 'Analyse IA' : 'AI Review'}
-                    className="h-9 px-2.5 sm:px-3 flex items-center justify-center gap-1.5 rounded-md border border-blue-200 bg-[#F5F8FF] text-blue-700 hover:bg-blue-50 hover:border-blue-300 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                    className="h-8 sm:h-9 px-2 sm:px-3 flex items-center justify-center gap-1.5 rounded-md border border-blue-200 bg-[#F5F8FF] text-blue-700 hover:bg-blue-50 hover:border-blue-300 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                   >
                     <ClipboardCheck className="w-4 h-4" />
                     <span className="hidden sm:inline">
@@ -2965,7 +2965,7 @@ export default function App() {
                       setTopMenuOpen((o) => !o);
                     }}
                     aria-label={locale === 'fr' ? 'Plus d’options' : 'More options'}
-                    className="w-9 h-9 flex items-center justify-center rounded-md border border-blue-100 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 transition-colors"
+                    className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-md border border-blue-100 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 transition-colors"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -2980,7 +2980,7 @@ export default function App() {
                       title={locale === 'fr' ? 'Exporter en PDF ou Word' : 'Export as PDF or Word'}
                       aria-label={locale === 'fr' ? 'Exporter en PDF ou Word' : 'Export as PDF or Word'}
                       aria-expanded={downloadMenuOpen}
-                      className="h-9 px-2.5 sm:px-3 flex items-center justify-center gap-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+                      className="h-8 sm:h-9 px-2 sm:px-3 flex items-center justify-center gap-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
                     >
                       <Download className="w-4 h-4" />
                       <span className="hidden sm:inline">

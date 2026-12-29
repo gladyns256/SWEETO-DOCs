@@ -468,30 +468,30 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
     <div className="min-h-screen bg-[#FAFBFD] text-[#071738] flex flex-col overflow-x-clip">
       {/* Floating Frosted Glass Header */}
       <header
-        className={`fixed top-0 inset-x-0 z-40 h-16 transition-all duration-300 sweeto-ease ${
+        className={`fixed top-0 inset-x-0 z-40 h-14 sm:h-16 transition-all duration-300 sweeto-ease ${
           headerScrolled
             ? 'bg-white/88 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_12px_36px_-18px_rgba(7,23,56,0.16)]'
             : 'bg-white/65 backdrop-blur-md border-b border-slate-200/40'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 shrink-0">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-1.5 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={onOpenSidebar}
               aria-label={isFr ? 'Ouvrir le menu latéral' : 'Open sidebar menu'}
-              className="w-10 h-10 rounded-full border border-slate-200/90 bg-white text-[#071738] hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 flex items-center justify-center transition-all duration-200 sweeto-ease active:scale-95 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 bg-white text-[#071738] hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 flex items-center justify-center transition-all duration-200 sweeto-ease active:scale-95 shrink-0"
             >
-              <Menu className="w-[18px] h-[18px]" />
+              <Menu className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
             </button>
             <a
               href="#top"
-              className="group inline-flex items-center gap-2.5 font-serif text-lg sm:text-xl font-extrabold tracking-tight text-[#071738] whitespace-nowrap shrink-0"
+              className="group inline-flex items-center gap-1.5 sm:gap-2.5 font-serif text-[15px] sm:text-xl font-extrabold tracking-tight text-[#071738] whitespace-nowrap min-w-0"
             >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#071738] via-[#123B8A] to-blue-600 flex items-center justify-center shadow-md shadow-blue-900/20 group-hover:scale-105 transition-transform duration-300 sweeto-ease shrink-0">
-                <FileText className="w-4 h-4 text-white" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#071738] via-[#123B8A] to-blue-600 flex items-center justify-center shadow-md shadow-blue-900/20 group-hover:scale-105 transition-transform duration-300 sweeto-ease shrink-0">
+                <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
               </span>
-              <span className="tracking-[-0.02em]">SWEETO DOCs</span>
+              <span className="tracking-[-0.02em] truncate">SWEETO DOCs</span>
             </a>
           </div>
 
@@ -878,7 +878,15 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
             </div>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleLocale}
+              aria-label={isFr ? 'Changer la langue (FR / EN)' : 'Switch language (FR / EN)'}
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-slate-200/90 bg-white hover:bg-blue-50 text-[11px] font-extrabold text-[#071738] tracking-wide transition-colors shrink-0"
+            >
+              {locale.toUpperCase()}
+            </button>
             {onToggleNotifications && (
               <NotificationToggle
                 locale={locale}
@@ -888,13 +896,14 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                 onMarkRead={onMarkNotificationRead}
                 onMarkAllRead={onMarkAllNotificationsRead}
                 onClearAll={onClearNotifications}
+                compact
               />
             )}
             {!authUser && onOpenAuth ? (
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-[#071738] hover:bg-blue-700 text-white text-xs sm:text-[13px] font-bold shadow-md shadow-[#071738]/15 hover:shadow-blue-600/25 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-[#071738] hover:bg-blue-700 text-white text-[11.5px] sm:text-[13px] font-bold shadow-md shadow-[#071738]/15 hover:shadow-blue-600/25 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
               >
                 {isFr ? 'Connexion' : 'Sign in'}
               </button>
@@ -910,7 +919,7 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                     : 'Profile / Account'
                 }
                 aria-label={isFr ? 'Mon profil / compte' : 'Profile / Account'}
-                className="w-10 h-10 rounded-full border-2 border-blue-200 bg-blue-50 hover:border-blue-500 text-blue-700 flex items-center justify-center overflow-hidden transition-all duration-200 hover:scale-105 shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border-2 border-blue-200 bg-blue-50 hover:border-blue-500 text-blue-700 flex items-center justify-center overflow-hidden transition-all duration-200 hover:scale-105 shrink-0"
               >
                 {profileDefaults.photoUrl ? (
                   <img
@@ -926,7 +935,7 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <UserCircle2 className="w-5 h-5" />
+                  <UserCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                 )}
               </button>
             )}
@@ -934,7 +943,7 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
         </div>
       </header>
 
-      <main id="top" className="flex-1 pt-16">
+      <main id="top" className="flex-1 pt-14 sm:pt-16">
         {/* SECTION 1: BOLD EDITORIAL HERO + SCULPTED MIDNIGHT SHOWCASE STAGE */}
         <section className="relative overflow-hidden bg-gradient-to-b from-[#F4F8FF] via-[#FAFBFD] to-white">
           {/* Subtle Architectural Grid & Ambient Atmospheric Glows */}

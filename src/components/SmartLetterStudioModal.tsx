@@ -969,23 +969,27 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
       className="fixed inset-0 z-50 bg-[#F4F7FC] flex flex-col overflow-hidden"
     >
       {/* Top Studio Header */}
-      <header className="shrink-0 h-14 sm:h-16 px-3 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-2 shadow-2xs">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="shrink-0 h-14 sm:h-16 px-2.5 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-1.5 sm:gap-2 shadow-2xs">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#071738] transition-colors shrink-0"
+            aria-label={isFr ? 'Retour' : 'Back'}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#071738] transition-colors shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">{isFr ? 'Retour' : 'Back'}</span>
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-              <Mail className="w-4 h-4" />
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Mail className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-extrabold text-[#071738] truncate">
-                {isFr ? 'Studio 03 · Courriers & Lettres IA' : 'Studio 03 · Smart Letter Creator'}
+              <h1 className="text-[13px] sm:text-base font-extrabold text-[#071738] truncate">
+                <span className="sm:hidden">{isFr ? 'Courriers IA' : 'Smart Letters'}</span>
+                <span className="hidden sm:inline">
+                  {isFr ? 'Studio 03 · Courriers & Lettres IA' : 'Studio 03 · Smart Letter Creator'}
+                </span>
               </h1>
               <p className="hidden md:block text-[11px] text-slate-500 truncate">
                 {isFr
@@ -996,28 +1000,28 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Mobile Edit/Preview toggle */}
           <div className="flex lg:hidden rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             <button
               type="button"
               onClick={() => setMobileTab('edit')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
                 mobileTab === 'edit' ? 'bg-blue-600 text-white' : 'text-slate-600'
               }`}
             >
               <FilePenLine className="w-3.5 h-3.5" />
-              <span>{isFr ? 'Éditer' : 'Edit'}</span>
+              <span className="hidden xs:inline">{isFr ? 'Éditer' : 'Edit'}</span>
             </button>
             <button
               type="button"
               onClick={() => setMobileTab('preview')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 ${
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
                 mobileTab === 'preview' ? 'bg-blue-600 text-white' : 'text-slate-600'
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
-              <span>{isFr ? 'Aperçu' : 'Preview'}</span>
+              <span className="hidden xs:inline">{isFr ? 'Aperçu' : 'Preview'}</span>
             </button>
           </div>
 
@@ -1025,7 +1029,7 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
             <button
               type="button"
               onClick={onToggleLocale}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-xs font-bold text-[#071738] inline-flex items-center gap-1"
+              className="px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 text-[11px] sm:text-xs font-bold text-[#071738] inline-flex items-center gap-1"
             >
               <Globe className="w-3.5 h-3.5 text-blue-600" />
               <span>{locale.toUpperCase()}</span>

@@ -1294,22 +1294,26 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
       <div className="w-full h-full bg-white flex flex-col overflow-hidden">
         {/* Full-Width Deep Midnight Studio Top Bar */}
-        <div className="px-4 sm:px-6 lg:px-8 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 border-b border-white/10 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+              aria-label={isFr ? 'Retour' : 'Back'}
+              className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{isFr ? 'Retour' : 'Back'}</span>
             </button>
-            <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-sky-200 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 border border-white/20 text-sky-200 flex items-center justify-center shrink-0">
               <FileEdit className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-serif text-base sm:text-lg font-extrabold tracking-tight truncate">
-                {isFr ? 'Studio 02 · Éditeur IA (Word, PDF & Images)' : 'Studio 02 · AI Word, PDF & Image Editor'}
+              <h1 className="font-serif text-[14px] sm:text-lg font-extrabold tracking-tight truncate">
+                <span className="sm:hidden">{isFr ? 'Éditeur IA' : 'AI Editor'}</span>
+                <span className="hidden sm:inline">
+                  {isFr ? 'Studio 02 · Éditeur IA (Word, PDF & Images)' : 'Studio 02 · AI Word, PDF & Image Editor'}
+                </span>
               </h1>
               <p className="text-[11.5px] font-medium text-blue-100/80 truncate hidden sm:block">
                 {viewMode === 'word'
@@ -1323,7 +1327,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {viewMode !== 'hub' && (
               <button
                 type="button"
@@ -1331,16 +1335,19 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   resetMessages();
                   setViewMode('hub');
                 }}
-                className="h-9 px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-xs font-extrabold whitespace-nowrap transition-colors"
+                className="h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors"
               >
-                {isFr ? 'Ouvrir un autre fichier' : 'Open another file'}
+                <span className="sm:hidden">{isFr ? 'Fichier' : 'Open'}</span>
+                <span className="hidden sm:inline">
+                  {isFr ? 'Ouvrir un autre fichier' : 'Open another file'}
+                </span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               aria-label={isFr ? 'Fermer' : 'Close'}
-              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center shrink-0 transition-colors"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center shrink-0 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
