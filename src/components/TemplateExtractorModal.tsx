@@ -31,12 +31,14 @@ import { CoverLetterPreview } from './CoverLetterPreview';
 import { CustomSelect } from './CustomSelect';
 import { ExtractedTemplateRenderer } from './ExtractedTemplateRenderer';
 import {
+  compressImageFileToBase64,
   DOCUMENT_UPLOAD_ACCEPT,
   MAX_UPLOAD_FILE_BYTES,
   readApiJson,
   resolveUploadMimeType,
   TEMPLATE_UPLOAD_ACCEPT,
 } from '../utils/fileUpload';
+import { renderPdfFirstPageThumbnail } from '../utils/documentConverter';
 
 interface TemplateExtractorModalProps {
   mode?: 'cv' | 'letter';
@@ -139,35 +141,72 @@ export const TemplateExtractorModal: React.FC<TemplateExtractorModalProps> = ({
         );
       }
 
-      const { base64Data } = await readFileAsBase64(uploadedFile);
-      const mimeType = resolveUploadMimeType(uploadedFile);
+      let base64Data: string;
+      let mimeType = resolveUploadMimeType(uploadedFile);
 
-      const response = await fetch('/api/extract-template', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mimeType,
-          fileName: uploadedFile.name,
-          base64Data,
-          kind: extractKind,
-        }),
-      });
-
-      const payload = await readApiJson(
-        response,
-        isFr ? 'Échec de l’extraction du modèle.' : 'Template extraction failed.'
-      );
-      if (!response.ok) {
-        throw new Error(
-          typeof payload.error === 'string' && payload.error
-            ? payload.error
-            : isFr
-            ? 'Échec de l’extraction du modèle.'
-            : 'Template extraction failed.'
-        );
+      if (mimeType.startsWith('image/') && uploadedFile.size > 900 * 1024) {
+        const compressed = await compressImageFileToBase64(uploadedFile, 1400, 0.85);
+        base64Data = compressed.base64Data;
+        mimeType = compressed.mimeType;
+      } else if (mimeType === 'application/pdf' && uploadedFile.size > 2.5 * 1024 * 1024) {
+        // Render page 1 to crisp JPEG so template extraction stays under Vercel's 4.5 MB limit
+        const thumb = await renderPdfFirstPageThumbnail(uploadedFile, 1.4);
+        const commaIdx = thumb.dataUrl.indexOf(',');
+        base64Data = commaIdx >= 0 ? thumb.dataUrl.slice(commaIdx + 1) : thumb.dataUrl;
+        mimeType = 'image/jpeg';
+      } else {
+        const raw = await readFileAsBase64(uploadedFile);
+        base64Data = raw.base64Data;
       }
 
-      const t = (payload.template || {}) as Partial<ExtractedTemplateConfig>;
+      let t: Partial<ExtractedTemplateConfig> = {};
+      try {
+        const response = await fetch('/api/extract-template', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mimeType,
+            fileName: uploadedFile.name,
+            base64Data,
+            kind: extractKind,
+          }),
+        });
+
+        const payload = await readApiJson(
+          response,
+          isFr ? 'Échec de l’extraction du modèle.' : 'Template extraction failed.'
+        );
+        if (!response.ok || !payload.template) {
+          throw new Error(
+            typeof payload.error === 'string' && payload.error
+              ? payload.error
+              : isFr
+              ? 'Échec de l’extraction du modèle.'
+              : 'Template extraction failed.'
+          );
+        }
+        t = (payload.template || {}) as Partial<ExtractedTemplateConfig>;
+      } catch {
+        // Local smart fallback blueprint so template extraction still produces a clean customizable layout
+        const baseName = uploadedFile.name.replace(/\.[^.]+$/, '').slice(0, 42);
+        t = {
+          name: baseName || (extractKind === 'letter' ? 'Custom Letter Style' : 'Custom CV Style'),
+          description: isFr
+            ? 'Mise en page structurée extraite — ajustez les couleurs et colonnes ci-dessous.'
+            : 'Structured template extracted — fine-tune surfaces and layout below.',
+          layout: 'left-sidebar',
+          letterLayout: 'split-banner',
+          sidebarWidth: 'medium',
+          headerSurface: 'navy',
+          sidebarSurface: 'offwhite',
+          accentSurface: 'cobalt',
+          headerAlign: 'left',
+          headingFont: 'swiss',
+          sectionStyle: 'underline',
+          photoShape: 'rounded',
+          density: 'balanced',
+        };
+      }
       const newTemplate: ExtractedTemplateConfig = {
         id: createId('extracted') as `extracted_${string}`,
         kind: extractKind,

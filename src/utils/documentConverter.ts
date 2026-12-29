@@ -9,7 +9,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { UILocale } from '../types/cv';
-import { readApiJson, resolveUploadMimeType } from './fileUpload';
+import { compressImageFileToBase64, readApiJson, resolveUploadMimeType } from './fileUpload';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -68,49 +68,196 @@ function stripExtension(name: string): string {
   return name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9À-ÿ._ -]/g, '').trim() || 'document';
 }
 
+/**
+ * Extracts readable text directly in the browser from any selectable PDF using pdfjs-dist.
+ * Works offline and handles arbitrarily large PDFs without hitting serverless upload limits.
+ */
+export async function extractPdfTextInBrowser(file: File, maxPages = 25): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+  const total = Math.min(pdf.numPages, maxPages);
+  const pageTexts: string[] = [];
+
+  for (let p = 1; p <= total; p++) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const lines: { y: number; parts: { x: number; text: string }[] }[] = [];
+
+    for (const rawItem of content.items) {
+      const item = rawItem as { str?: string; transform?: number[] };
+      const str = typeof item.str === 'string' ? item.str : '';
+      if (!str.trim()) continue;
+      const x = Array.isArray(item.transform) ? Number(item.transform[4] || 0) : 0;
+      const y = Array.isArray(item.transform) ? Number(item.transform[5] || 0) : 0;
+      let line = lines.find((l) => Math.abs(l.y - y) <= 4.5);
+      if (!line) {
+        line = { y, parts: [] };
+        lines.push(line);
+      }
+      line.parts.push({ x, text: str });
+    }
+
+    lines.sort((a, b) => b.y - a.y);
+    const renderedLines = lines
+      .map((l) =>
+        l.parts
+          .sort((a, b) => a.x - b.x)
+          .map((pt) => pt.text)
+          .join(' ')
+          .replace(/\s{2,}/g, ' ')
+          .trim()
+      )
+      .filter(Boolean);
+
+    if (renderedLines.length > 0) {
+      pageTexts.push(renderedLines.join('\n'));
+    }
+  }
+
+  return pageTexts.join('\n\n').trim();
+}
+
+function buildStructureFromRawText(rawText: string, fallbackTitle: string): ExtractedDocStructure {
+  const lines = rawText
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return { title: fallbackTitle, blocks: [] };
+  }
+
+  let title = fallbackTitle;
+  let start = 0;
+  if (lines[0].length <= 95 && !/^[-•*]\s+/.test(lines[0])) {
+    title = lines[0];
+    start = 1;
+  }
+
+  const blocks: ExtractedDocBlock[] = [];
+  for (let i = start; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^[-•*▪●]\s+/.test(line)) {
+      blocks.push({ type: 'bullet', text: line.replace(/^[-•*▪●]\s+/, '') });
+    } else if (
+      line.length <= 72 &&
+      (line === line.toUpperCase() || /^[A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9 &/'-]{2,58}:?$/.test(line))
+    ) {
+      blocks.push({ type: 'heading', text: line.replace(/:$/, '') });
+    } else {
+      blocks.push({ type: 'paragraph', text: line });
+    }
+  }
+  return { title, blocks };
+}
+
+async function runBrowserOcrFallback(file: File, isPdf: boolean): Promise<string> {
+  const Tesseract = await import('tesseract.js');
+  if (isPdf) {
+    const pages = await renderPdfToImages(file, 'jpeg', 1.6);
+    const texts: string[] = [];
+    for (const page of pages.slice(0, 6)) {
+      const res = await Tesseract.recognize(page.dataUrl, 'fra+eng');
+      if (res.data?.text?.trim()) texts.push(res.data.text.trim());
+    }
+    return texts.join('\n\n').trim();
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const res = await Tesseract.recognize(url, 'fra+eng');
+    return (res.data?.text || '').trim();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // 1. PDF or Image -> Structured Editable Document -> Word (.docx)
 export async function extractDocumentForWord(
   file: File,
   locale: UILocale
 ): Promise<ExtractedDocStructure> {
-  const base64Data = await readFileAsBase64(file);
-  const mimeType = resolveUploadMimeType(file);
-  const res = await fetch('/api/convert/extract-document', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      mimeType,
-      base64Data,
-      fileName: file.name,
-      locale,
-    }),
-  });
-  const payload = await readApiJson(
-    res,
-    locale === 'fr'
-      ? 'Impossible de convertir ce fichier en Word pour le moment.'
-      : 'Could not convert this file to Word right now.'
-  );
-  if (!res.ok || !payload.document) {
+  const resolvedMime = resolveUploadMimeType(file);
+  const isPdf = resolvedMime === 'application/pdf';
+  const isImg = resolvedMime.startsWith('image/');
+  const fallbackTitle = stripExtension(file.name);
+
+  // Try AI server extraction first (with smart compression so Vercel's 4.5 MB limit is never exceeded)
+  const canSendToServer = isImg || (isPdf && file.size <= 3 * 1024 * 1024);
+  if (canSendToServer) {
+    try {
+      let base64Data: string;
+      let mimeType = resolvedMime;
+      if (isImg && file.size > 1024 * 1024) {
+        const compressed = await compressImageFileToBase64(file, 1800, 0.86);
+        base64Data = compressed.base64Data;
+        mimeType = compressed.mimeType;
+      } else {
+        base64Data = await readFileAsBase64(file);
+      }
+
+      const res = await fetch('/api/convert/extract-document', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mimeType,
+          base64Data,
+          fileName: file.name,
+          locale,
+        }),
+      });
+      const payload = await readApiJson(
+        res,
+        locale === 'fr'
+          ? 'Impossible de convertir ce fichier en Word pour le moment.'
+          : 'Could not convert this file to Word right now.'
+      );
+      if (res.ok && payload.document) {
+        const doc = payload.document as ExtractedDocStructure;
+        const blocks = Array.isArray(doc.blocks)
+          ? doc.blocks.filter(
+              (b): b is ExtractedDocBlock =>
+                Boolean(b && typeof b.text === 'string' && b.text.trim())
+            )
+          : [];
+        if (blocks.length > 0 || (typeof doc.title === 'string' && doc.title.trim())) {
+          return {
+            title: typeof doc.title === 'string' ? doc.title.trim() : fallbackTitle,
+            blocks,
+          };
+        }
+      }
+    } catch {
+      // Automatically fall through to local browser PDF/OCR extraction below
+    }
+  }
+
+  // Automatic local browser fallback (pdfjs-dist text layer + Tesseract OCR for scans/images)
+  let localText = '';
+  if (isPdf) {
+    try {
+      localText = await extractPdfTextInBrowser(file);
+    } catch {
+      localText = '';
+    }
+  }
+  if (!localText.trim() && (isPdf || isImg)) {
+    try {
+      localText = await runBrowserOcrFallback(file, isPdf);
+    } catch {
+      localText = '';
+    }
+  }
+
+  const structured = buildStructureFromRawText(localText, fallbackTitle);
+  if (structured.blocks.length === 0 && !localText.trim()) {
     throw new Error(
-      String(
-        payload.error ||
-          (locale === 'fr'
-            ? 'Impossible de convertir ce fichier en Word pour le moment.'
-            : 'Could not convert this file to Word right now.')
-      )
+      locale === 'fr'
+        ? 'Aucun texte lisible n’a été détecté dans ce fichier. Essayez un PDF ou une image plus nette.'
+        : 'No readable text was detected in this file. Please try a clearer PDF or image.'
     );
   }
-  const doc = payload.document as ExtractedDocStructure;
-  return {
-    title: typeof doc.title === 'string' ? doc.title.trim() : '',
-    blocks: Array.isArray(doc.blocks)
-      ? doc.blocks.filter(
-          (b): b is ExtractedDocBlock =>
-            Boolean(b && typeof b.text === 'string' && b.text.trim())
-        )
-      : [],
-  };
+  return structured;
 }
 
 export async function downloadStructuredDocAsWord(

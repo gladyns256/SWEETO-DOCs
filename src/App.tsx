@@ -66,6 +66,7 @@ import {
   TEMPLATE_CATALOG,
 } from './data/presets';
 import {
+  compressImageFileToBase64,
   cropPortraitFromImageFile,
   isLegacyDocFile,
   MAX_UPLOAD_FILE_BYTES,
@@ -73,6 +74,7 @@ import {
   readApiJson,
   resolveUploadMimeType,
 } from './utils/fileUpload';
+import { extractPdfTextInBrowser } from './utils/documentConverter';
 import {
   COVER_LETTER_TEMPLATES,
   getCoverLetterTemplateMeta,
@@ -1026,22 +1028,6 @@ export default function App() {
   };
 
   const openTemplateExtractor = (mode: 'cv' | 'letter' = 'cv') => {
-    if (planTier === 'free') {
-      requestUnlock(undefined, 'extract');
-      return;
-    }
-    if (planTier !== 'yearly') {
-      const monthKey = getCurrentMonthKey();
-      const usedThisMonth = monthlyExtracts.month === monthKey ? monthlyExtracts.count : 0;
-      if (usedThisMonth >= PRO_MONTHLY_EXTRACT_LIMIT) {
-        showToast(
-          locale === 'fr'
-            ? `Limite mensuelle atteinte : ${PRO_MONTHLY_EXTRACT_LIMIT}/${PRO_MONTHLY_EXTRACT_LIMIT} extractions ce mois-ci. Réinitialisation le mois prochain.`
-            : `Monthly limit reached: ${PRO_MONTHLY_EXTRACT_LIMIT}/${PRO_MONTHLY_EXTRACT_LIMIT} extractions used this month. Resets next month.`
-        );
-        return;
-      }
-    }
     setTemplateModalMode(mode);
     setTemplateModalOpen(true);
   };
@@ -2277,24 +2263,7 @@ export default function App() {
   };
 
   const canUploadDocumentNow = (): boolean => {
-    if (planTier === 'yearly') return true;
-    if (planTier === 'free') {
-      if (uploadCount >= FREE_UPLOAD_LIMIT) {
-        requestUnlock(undefined, 'upload');
-        return false;
-      }
-      return true;
-    }
-    const today = getTodayDateKey();
-    const usedToday = dailyUploads.date === today ? dailyUploads.count : 0;
-    if (usedToday >= PRO_DAILY_UPLOAD_LIMIT) {
-      showToast(
-        locale === 'fr'
-          ? `Limite quotidienne atteinte : ${PRO_DAILY_UPLOAD_LIMIT}/${PRO_DAILY_UPLOAD_LIMIT} documents importés aujourd’hui. Réinitialisation demain.`
-          : `Daily limit reached: ${PRO_DAILY_UPLOAD_LIMIT}/${PRO_DAILY_UPLOAD_LIMIT} uploads used today. Resets tomorrow.`
-      );
-      return false;
-    }
+    // Allow free document uploads so users can import, edit, and preview freely (pay only to download/print)
     return true;
   };
 
@@ -2363,9 +2332,20 @@ export default function App() {
     const timeoutId = window.setTimeout(() => controller.abort(), 95000);
     try {
       const mimeType = resolveUploadMimeType(file);
-      const body = mimeType.startsWith('text/')
-        ? { mimeType, fileName: file.name, textContent: await file.text() }
-        : { mimeType, fileName: file.name, base64Data: await readFileBase64(file) };
+      let body: Record<string, string>;
+      if (mimeType.startsWith('text/')) {
+        body = { mimeType, fileName: file.name, textContent: await file.text() };
+      } else if (mimeType.startsWith('image/') && file.size > 1024 * 1024) {
+        const compressed = await compressImageFileToBase64(file, 1800, 0.86);
+        body = { mimeType: compressed.mimeType, fileName: file.name, base64Data: compressed.base64Data };
+      } else if (mimeType === 'application/pdf' && file.size > 2.8 * 1024 * 1024) {
+        const extractedText = await extractPdfTextInBrowser(file);
+        body = extractedText.trim()
+          ? { mimeType: 'text/plain', fileName: file.name, textContent: extractedText }
+          : { mimeType, fileName: file.name, base64Data: await readFileBase64(file) };
+      } else {
+        body = { mimeType, fileName: file.name, base64Data: await readFileBase64(file) };
+      }
 
       const response = await fetch('/api/parse-document', {
         method: 'POST',
@@ -2381,6 +2361,25 @@ export default function App() {
           : 'Could not parse uploaded CV document.'
       );
       if (!response.ok) {
+        // Local browser fallback for selectable PDFs & text files if server AI is temporarily unavailable
+        let fallbackRaw = '';
+        if (mimeType === 'application/pdf') {
+          fallbackRaw = await extractPdfTextInBrowser(file).catch(() => '');
+        } else if (mimeType.startsWith('text/')) {
+          fallbackRaw = await file.text().catch(() => '');
+        }
+        if (fallbackRaw.trim()) {
+          const localParsed = parsePlainTextProfile(fallbackRaw);
+          applyParsedServerDocument(localParsed as unknown as Record<string, unknown>, file.name);
+          incrementUploadCount();
+          navigateTo('editor');
+          showToast(
+            locale === 'fr'
+              ? `Document « ${file.name} » importé (mode local)`
+              : `Imported "${file.name}" (local parser)`
+          );
+          return;
+        }
         throw new Error(
           typeof payload.error === 'string' && payload.error
             ? payload.error
@@ -2449,6 +2448,40 @@ export default function App() {
           : 'CV loaded with matched layout — ready to edit'
       );
     } catch (err) {
+      // Automatic client-side fallback (PDF text layer or Tesseract OCR) so CV import works even if AI API is busy/offline
+      try {
+        const mimeType = resolveUploadMimeType(file);
+        let fallbackRaw = '';
+        if (mimeType === 'application/pdf') {
+          fallbackRaw = await extractPdfTextInBrowser(file).catch(() => '');
+        } else if (mimeType.startsWith('text/')) {
+          fallbackRaw = await file.text().catch(() => '');
+        } else if (mimeType.startsWith('image/')) {
+          const Tesseract = await import('tesseract.js');
+          const url = URL.createObjectURL(file);
+          try {
+            const ocr = await Tesseract.recognize(url, 'fra+eng');
+            fallbackRaw = (ocr.data?.text || '').trim();
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }
+        if (fallbackRaw.trim()) {
+          const localParsed = parsePlainTextProfile(fallbackRaw);
+          applyParsedServerDocument(localParsed as unknown as Record<string, unknown>, file.name);
+          incrementUploadCount();
+          navigateTo('editor');
+          setExpandedSection('personal');
+          showToast(
+            locale === 'fr'
+              ? `Document « ${file.name} » importé automatiquement`
+              : `Imported "${file.name}" automatically`
+          );
+          return;
+        }
+      } catch {
+        // Fall through to toast error below
+      }
       const isTimeout = err instanceof DOMException && err.name === 'AbortError';
       showToast(
         isTimeout

@@ -148,3 +148,43 @@ export async function cropPortraitFromImageFile(
     URL.revokeObjectURL(objectUrl);
   }
 }
+
+/**
+ * Downscales large uploaded photos (e.g. 5–12 MB phone camera scans) to a crisp
+ * <= 1800px JPEG (~200–450 KB) so API uploads stay fast and never exceed Vercel's
+ * 4.5 MB serverless body limit.
+ */
+export async function compressImageFileToBase64(
+  file: File,
+  maxDimension = 1800,
+  quality = 0.86
+): Promise<{ base64Data: string; mimeType: string }> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = objectUrl;
+    });
+    const scale = Math.min(1, maxDimension / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+    const idx = dataUrl.indexOf(',');
+    return {
+      base64Data: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl,
+      mimeType: 'image/jpeg',
+    };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
