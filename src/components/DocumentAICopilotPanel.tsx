@@ -236,7 +236,7 @@ export const DocumentAICopilotPanel: React.FC<DocumentAICopilotPanelProps> = ({
       ];
 
   return (
-    <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 border-l border-blue-100 bg-white flex flex-col h-full overflow-hidden">
+    <aside className="w-full h-full border-l border-blue-100 bg-white flex flex-col overflow-hidden">
       {/* Header */}
       <div className="px-4 py-3 border-b border-blue-100 bg-gradient-to-r from-[#071738] to-[#123B8A] text-white flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">

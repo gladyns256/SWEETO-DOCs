@@ -204,7 +204,9 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   const [activeOrderPos, setActiveOrderPos] = useState<number>(0);
   const [pdfTool, setPdfTool] = useState<PdfDrawTool>('select');
   const [pdfZoom, setPdfZoom] = useState<number>(1);
-  const [pagesDrawerOpen, setPagesDrawerOpen] = useState<boolean>(true);
+  const [pagesDrawerOpen, setPagesDrawerOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [overlays, setOverlays] = useState<PdfPageOverlay[]>([]);
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
   const [activeTextColor, setActiveTextColor] = useState<string>('#0F172A');
@@ -1389,22 +1391,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
         {/* ==================== HUB / START VIEW ==================== */}
         {viewMode === 'hub' && (
-          <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-8 flex flex-col justify-center">
-            <div className="max-w-4xl mx-auto w-full space-y-6">
+          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-8 flex flex-col justify-start sm:justify-center">
+            <div className="max-w-4xl mx-auto w-full space-y-5 sm:space-y-6 pb-4 sm:pb-0">
               <div className="text-center space-y-1.5">
-                <h3 className="text-xl sm:text-2xl font-extrabold text-[#0F244D] tracking-tight">
+                <h3 className="text-lg sm:text-2xl font-extrabold text-[#0F244D] tracking-tight">
                   {isFr
                     ? 'Quel document souhaitez-vous modifier ?'
                     : 'Which document would you like to edit?'}
                 </h3>
-                <p className="text-sm font-medium text-slate-600">
+                <p className="text-xs sm:text-sm font-medium text-slate-600">
                   {isFr
                     ? 'Modifiez le texte de vos fichiers Word (.docx), éditez ou signez vos PDF sur la page originale, ou créez un document vierge.'
                     : 'Edit Word (.docx) text and layout, write or sign directly onto any PDF page, or start a clean document from scratch.'}
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {/* Card 0: AI Create / Fill Completely (Visa, Official, Contracts) */}
                 <button
                   type="button"
@@ -1543,17 +1545,17 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         {/* ==================== MODE 1: WORD / FULL-TEXT DOCUMENT EDITOR ==================== */}
         {viewMode === 'word' && (
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            {/* Formatting & Export Ribbon */}
-            <div className="px-4 sm:px-5 py-2.5 border-b border-blue-100 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Formatting & Export Ribbon (single neat horizontal bar on mobile) */}
+            <div className="px-2.5 sm:px-5 py-2 border-b border-blue-100 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto flex-nowrap w-full lg:w-auto">
                 {/* Undo / Redo */}
-                <div className="flex items-center gap-1 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF]">
+                <div className="flex items-center gap-0.5 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF] shrink-0">
                   <button
                     type="button"
                     onClick={handleUndo}
                     disabled={historyPast.length === 0}
                     title={isFr ? 'Annuler' : 'Undo'}
-                    className="w-8 h-7 rounded flex items-center justify-center text-[#0F244D] hover:bg-white disabled:opacity-35"
+                    className="w-7 h-7 rounded flex items-center justify-center text-[#0F244D] hover:bg-white disabled:opacity-35"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
                   </button>
@@ -1562,14 +1564,14 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     onClick={handleRedo}
                     disabled={historyFuture.length === 0}
                     title={isFr ? 'Rétablir' : 'Redo'}
-                    className="w-8 h-7 rounded flex items-center justify-center text-[#0F244D] hover:bg-white disabled:opacity-35"
+                    className="w-7 h-7 rounded flex items-center justify-center text-[#0F244D] hover:bg-white disabled:opacity-35"
                   >
                     <Redo2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 {/* Paper Size */}
-                <div className="flex items-center gap-0.5 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF]">
+                <div className="flex items-center gap-0.5 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF] shrink-0">
                   {(['a4', 'letter'] as const).map((sz) => (
                     <button
                       key={sz}
@@ -1577,7 +1579,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       onClick={() =>
                         commitDocChange((prev) => ({ ...prev, paperSize: sz }), false)
                       }
-                      className={`px-2.5 py-1 rounded text-xs font-bold ${
+                      className={`px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-bold whitespace-nowrap ${
                         doc.paperSize === sz
                           ? 'bg-white text-blue-700 shadow-xs'
                           : 'text-slate-600 hover:text-[#0F244D]'
@@ -1589,7 +1591,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 </div>
 
                 {/* Font Style */}
-                <div className="flex items-center gap-0.5 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF]">
+                <div className="flex items-center gap-0.5 border border-blue-100 rounded-md p-0.5 bg-[#F5F8FF] shrink-0">
                   {(
                     [
                       { id: 'sans', label: 'Sans' },
@@ -1603,7 +1605,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       onClick={() =>
                         commitDocChange((prev) => ({ ...prev, fontStyle: f.id }), false)
                       }
-                      className={`px-2.5 py-1 rounded text-xs font-bold ${
+                      className={`px-2 sm:px-2.5 py-1 rounded text-[11px] sm:text-xs font-bold whitespace-nowrap ${
                         doc.fontStyle === f.id
                           ? 'bg-white text-blue-700 shadow-xs'
                           : 'text-slate-600 hover:text-[#0F244D]'
@@ -1615,7 +1617,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 </div>
 
                 {/* Accent Swatches */}
-                <div className="flex items-center gap-1.5 px-2 py-1 border border-blue-100 rounded-md bg-[#F5F8FF]">
+                <div className="flex items-center gap-1.5 px-2 py-1.5 border border-blue-100 rounded-md bg-[#F5F8FF] shrink-0">
                   {ACCENT_PRESETS.map((preset) => (
                     <button
                       key={preset.hex}
@@ -1637,19 +1639,20 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setFindOpen((o) => !o)}
-                  className={`h-8 px-2.5 rounded-md border text-xs font-bold inline-flex items-center gap-1.5 ${
+                  className={`h-8 px-2.5 rounded-md border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                     findOpen
                       ? 'border-blue-600 bg-blue-50 text-blue-700'
                       : 'border-blue-100 bg-[#F5F8FF] text-[#0F244D] hover:bg-blue-50'
                   }`}
                 >
                   <Search className="w-3.5 h-3.5" />
-                  <span>{isFr ? 'Rechercher' : 'Find & Replace'}</span>
+                  <span className="hidden sm:inline">{isFr ? 'Rechercher' : 'Find & Replace'}</span>
+                  <span className="sm:hidden">{isFr ? 'Chercher' : 'Find'}</span>
                 </button>
               </div>
 
-              {/* AI Toggle & Dual Export Buttons */}
-              <div className="flex items-center gap-2">
+              {/* Desktop AI Toggle & Dual Export Buttons (shown in sticky bottom bar on mobile/tablet) */}
+              <div className="hidden lg:flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -1688,47 +1691,49 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
             {/* Optional Find & Replace Strip */}
             {findOpen && (
-              <div className="px-4 sm:px-5 py-2 border-b border-blue-100 bg-[#F5F8FF] flex flex-wrap items-center gap-2 shrink-0">
+              <div className="px-2.5 sm:px-5 py-2 border-b border-blue-100 bg-[#F5F8FF] grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                 <input
                   type="text"
                   value={findQuery}
                   onChange={(e) => setFindQuery(e.target.value)}
                   placeholder={isFr ? 'Rechercher...' : 'Find text...'}
-                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-900 w-44 focus:outline-none focus:border-blue-500"
+                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-900 w-full sm:w-44 focus:outline-none focus:border-blue-500"
                 />
                 <input
                   type="text"
                   value={replaceQuery}
                   onChange={(e) => setReplaceQuery(e.target.value)}
                   placeholder={isFr ? 'Remplacer par...' : 'Replace with...'}
-                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-900 w-44 focus:outline-none focus:border-blue-500"
+                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-900 w-full sm:w-44 focus:outline-none focus:border-blue-500"
                 />
-                <span className="text-xs font-mono font-semibold text-slate-600 tabular-nums">
-                  {findQuery.trim()
-                    ? `${findMatchCount} ${isFr ? 'trouvé(s)' : 'found'}`
-                    : ''}
-                </span>
-                <button
-                  type="button"
-                  disabled={!findQuery.trim() || findMatchCount === 0}
-                  onClick={handleReplaceAll}
-                  className="h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold"
-                >
-                  {isFr ? 'Tout remplacer' : 'Replace all'}
-                </button>
+                <div className="col-span-2 sm:col-auto flex items-center justify-between sm:justify-start gap-2">
+                  <span className="text-xs font-mono font-semibold text-slate-600 tabular-nums">
+                    {findQuery.trim()
+                      ? `${findMatchCount} ${isFr ? 'trouvé(s)' : 'found'}`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!findQuery.trim() || findMatchCount === 0}
+                    onClick={handleReplaceAll}
+                    className="h-8 px-3 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold whitespace-nowrap"
+                  >
+                    {isFr ? 'Tout remplacer' : 'Replace all'}
+                  </button>
+                </div>
               </div>
             )}
 
             {/* Quick Insert Bar */}
-            <div className="px-4 sm:px-5 py-2 border-b border-blue-100 bg-white flex items-center justify-between gap-2 overflow-x-auto shrink-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-bold text-slate-500 mr-1 whitespace-nowrap">
+            <div className="px-2.5 sm:px-5 py-1.5 sm:py-2 border-b border-blue-100 bg-white flex items-center justify-between gap-2 overflow-x-auto shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[11px] font-bold text-slate-500 mr-0.5 whitespace-nowrap hidden sm:inline">
                   {isFr ? 'Insérer :' : 'Insert:'}
                 </span>
                 <button
                   type="button"
                   onClick={() => insertBlock('heading', selectedBlockId)}
-                  className="h-7 px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className="h-7 px-2 sm:px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Plus className="w-3 h-3 text-blue-600" />
                   <span>{isFr ? 'Titre' : 'Heading'}</span>
@@ -1736,7 +1741,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => insertBlock('subheading', selectedBlockId)}
-                  className="h-7 px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className="h-7 px-2 sm:px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Plus className="w-3 h-3 text-blue-600" />
                   <span>{isFr ? 'Sous-titre' : 'Subheading'}</span>
@@ -1744,7 +1749,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => insertBlock('paragraph', selectedBlockId)}
-                  className="h-7 px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className="h-7 px-2 sm:px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Plus className="w-3 h-3 text-blue-600" />
                   <span>{isFr ? 'Paragraphe' : 'Paragraph'}</span>
@@ -1752,7 +1757,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => insertBlock('bullet', selectedBlockId)}
-                  className="h-7 px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className="h-7 px-2 sm:px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <List className="w-3 h-3 text-blue-600" />
                   <span>{isFr ? 'Puce' : 'Bullet'}</span>
@@ -1760,26 +1765,26 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => insertBlock('divider', selectedBlockId)}
-                  className="h-7 px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className="h-7 px-2 sm:px-2.5 rounded border border-blue-100 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
                 >
                   <Minus className="w-3 h-3 text-blue-600" />
                   <span>{isFr ? 'Ligne' : 'Divider'}</span>
                 </button>
               </div>
 
-              <div className="text-xs font-mono text-slate-500 font-semibold tabular-nums whitespace-nowrap shrink-0">
+              <div className="text-[11px] sm:text-xs font-mono text-slate-500 font-semibold tabular-nums whitespace-nowrap shrink-0">
                 {wordStats.words} {isFr ? 'mots' : 'words'} · ~{wordStats.estPages}{' '}
                 {isFr ? 'p.' : 'pg'}
               </div>
             </div>
 
-            {/* Live Paper Sheet Canvas + Optional Side-by-Side AI Copilot */}
-            <div className="flex-1 min-h-0 flex overflow-hidden">
-              <div className="flex-1 min-w-0 overflow-y-auto bg-[#EEF4FF]/75 p-4 sm:p-8 flex justify-center">
+            {/* Live Paper Sheet Canvas + Optional Side-by-Side (desktop) / Overlay (mobile) AI Copilot */}
+            <div className="flex-1 min-h-0 flex overflow-hidden relative">
+              <div className="flex-1 min-w-0 overflow-y-auto bg-[#EEF4FF]/75 p-2.5 sm:p-8 flex justify-center">
               <div
                 className={`w-full ${
                   doc.paperSize === 'a4' ? 'max-w-[740px]' : 'max-w-[770px]'
-                } min-h-[720px] h-fit bg-white border border-slate-200 shadow-lg rounded-sm px-6 sm:px-12 py-8 sm:py-11 space-y-3 ${paperFontClass}`}
+                } min-h-[560px] sm:min-h-[720px] h-fit bg-white border border-slate-200 shadow-lg rounded-sm px-4 sm:px-12 py-5 sm:py-11 space-y-3 ${paperFontClass}`}
               >
                 {/* Editable Document Title */}
                 <input
@@ -1789,7 +1794,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     commitDocChange((prev) => ({ ...prev, title: e.target.value }), false)
                   }
                   placeholder={isFr ? 'Titre du document...' : 'Document title...'}
-                  className="w-full text-2xl font-extrabold text-[#0F244D] tracking-tight bg-transparent border-b border-transparent focus:border-blue-300 focus:outline-none pb-1.5"
+                  className="w-full text-xl sm:text-2xl font-extrabold text-[#0F244D] tracking-tight bg-transparent border-b border-transparent focus:border-blue-300 focus:outline-none pb-1.5"
                 />
 
                 {/* Editable Blocks */}
@@ -1834,8 +1839,8 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       >
                         {/* Active Block Inline Controls */}
                         {isSelected && (
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 mb-1.5 border-b border-blue-100 font-sans">
-                            <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex items-center justify-between gap-2 pb-2 mb-1.5 border-b border-blue-100 font-sans overflow-x-auto">
+                            <div className="flex items-center gap-1 shrink-0">
                               {(
                                 [
                                   { t: 'heading', label: 'H1' },
@@ -2012,21 +2017,63 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
               </div>
 
               {aiPanelOpen && (
-                <DocumentAICopilotPanel
-                  locale={locale}
-                  doc={doc}
-                  initialTab={aiPanelInitialTab}
-                  onApplyDocument={(nextTitle, nextBlocks) => {
-                    commitDocChange((prev) => ({
-                      ...prev,
-                      title: nextTitle,
-                      blocks: nextBlocks,
-                    }));
-                    setSelectedBlockId(nextBlocks[0]?.id ?? null);
-                  }}
-                  onClose={() => setAiPanelOpen(false)}
-                />
+                <div className="fixed inset-0 z-50 bg-white lg:static lg:inset-auto lg:z-auto lg:w-[360px] xl:w-[390px] lg:shrink-0 h-full overflow-hidden shadow-2xl lg:shadow-none">
+                  <DocumentAICopilotPanel
+                    locale={locale}
+                    doc={doc}
+                    initialTab={aiPanelInitialTab}
+                    onApplyDocument={(nextTitle, nextBlocks) => {
+                      commitDocChange((prev) => ({
+                        ...prev,
+                        title: nextTitle,
+                        blocks: nextBlocks,
+                      }));
+                      setSelectedBlockId(nextBlocks[0]?.id ?? null);
+                      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                        setAiPanelOpen(false);
+                      }
+                    }}
+                    onClose={() => setAiPanelOpen(false)}
+                  />
+                </div>
               )}
+            </div>
+
+            {/* Mobile / Tablet Sticky Bottom Action Bar for Word Mode */}
+            <div className="lg:hidden px-2.5 py-2 border-t border-blue-100 bg-white/95 backdrop-blur-sm grid grid-cols-3 gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAiPanelInitialTab('copilot');
+                  setAiPanelOpen((v) => !v);
+                }}
+                className={`h-9 px-2 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                  aiPanelOpen
+                    ? 'bg-gradient-to-r from-[#071738] to-blue-700 text-white shadow-xs'
+                    : 'border border-blue-200 bg-blue-50 text-blue-800'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isFr ? 'IA' : 'AI'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleExportWord}
+                className="h-9 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Word</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleExportWordToPdf}
+                className="h-9 px-2 rounded-lg bg-[#0F244D] hover:bg-blue-950 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>PDF</span>
+              </button>
             </div>
           </div>
         )}
@@ -2034,107 +2081,25 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         {/* ==================== MODE 2: DIRECT VISUAL PDF EDITOR ==================== */}
         {viewMode === 'pdf' && (
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            {/* PDF Editing Toolbar */}
-            <div className="px-4 sm:px-5 py-2.5 border-b border-blue-100 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    {
-                      id: 'select',
-                      label: isFr ? 'Déplacer' : 'Select',
-                      Icon: MousePointer2,
-                    },
-                    {
-                      id: 'text',
-                      label: isFr ? 'Ajouter texte' : 'Add text',
-                      Icon: Type,
-                    },
-                    {
-                      id: 'whiteout',
-                      label: isFr ? 'Masquer (Blanc)' : 'Whiteout',
-                      Icon: Eraser,
-                    },
-                    {
-                      id: 'highlight',
-                      label: isFr ? 'Surligner' : 'Highlight',
-                      Icon: Highlighter,
-                    },
-                  ] as {
-                    id: PdfDrawTool;
-                    label: string;
-                    Icon: React.ComponentType<{ className?: string }>;
-                  }[]
-                ).map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setPdfTool(id)}
-                    className={`h-8 px-3 rounded-md text-xs font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                      pdfTool === id
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-[#F5F8FF] text-[#0F244D] hover:bg-blue-100/70'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSigModalOpen(true);
-                    setTimeout(clearSigCanvas, 30);
-                  }}
-                  className="h-8 px-3 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <PenTool className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{isFr ? 'Signer' : 'Sign'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => imageOverlayInputRef.current?.click()}
-                  className="h-8 px-3 rounded-md border border-blue-200 bg-white hover:bg-blue-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <ImagePlus className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{isFr ? 'Photo / Tampon' : 'Photo / Stamp'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={ocrRunning}
-                  onClick={() => void handleRunOcrOnCurrentPage()}
-                  className="h-8 px-3 rounded-md bg-gradient-to-r from-[#071738] to-blue-700 hover:opacity-95 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs"
-                >
-                  {ocrRunning ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <ScanText className="w-3.5 h-3.5 text-sky-300" />
-                  )}
-                  <span>
-                    {ocrRunning
-                      ? `OCR ${ocrProgress}%`
-                      : isFr
-                      ? 'Éditer texte scanné (OCR)'
-                      : 'Edit Scanned Text (OCR)'}
-                  </span>
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* Pages Drawer Toggle + Zoom Controls */}
+            {/* Compact Top Utility Bar (Pages, Zoom, OCR, Save PDF) */}
+            <div className="px-2.5 sm:px-5 py-2 border-b border-blue-100 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
                   onClick={() => setPagesDrawerOpen((o) => !o)}
-                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  className={`h-8 px-2 sm:px-2.5 rounded-md border text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    pagesDrawerOpen
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D]'
+                  }`}
                 >
-                  <Layers className="w-3.5 h-3.5 text-blue-600" />
+                  <Layers className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span>
-                    Pages ({pdfPageOrder.length})
+                    <span className="hidden sm:inline">Pages </span>({pdfPageOrder.length})
                   </span>
                 </button>
-                <div className="flex items-center border border-slate-200 rounded-md bg-white overflow-hidden">
+
+                <div className="flex items-center border border-slate-200 rounded-md bg-white overflow-hidden shrink-0">
                   <button
                     type="button"
                     onClick={() => setPdfZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
@@ -2143,7 +2108,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-1.5 text-[11px] font-mono font-bold text-slate-700">
+                  <span className="px-1 sm:px-1.5 text-[11px] font-mono font-bold text-slate-700 tabular-nums">
                     {Math.round(pdfZoom * 100)}%
                   </span>
                   <button
@@ -2155,47 +2120,47 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     <ZoomIn className="w-3.5 h-3.5" />
                   </button>
                 </div>
+              </div>
 
-                {pdfFile && pdfFile.name.toLowerCase().endsWith('.pdf') && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleLoadWordFile(pdfFile)}
-                    className="h-8 px-2.5 rounded-md border border-blue-200 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    <span className="hidden xl:inline">
-                      {isFr ? 'Mode Texte Word' : 'Edit Full Text (Word)'}
-                    </span>
-                  </button>
-                )}
-
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={handleExportCurrentPagePng}
-                  className="h-8 px-2.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+                  disabled={ocrRunning}
+                  onClick={() => void handleRunOcrOnCurrentPage()}
+                  className="h-8 px-2.5 sm:px-3 rounded-md bg-gradient-to-r from-[#071738] to-blue-700 hover:opacity-95 disabled:opacity-60 text-white text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shadow-xs"
                 >
-                  <Download className="w-3.5 h-3.5 text-blue-600" />
-                  <span>PNG</span>
+                  {ocrRunning ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <ScanText className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  )}
+                  <span className="sm:hidden">{ocrRunning ? `${ocrProgress}%` : 'OCR'}</span>
+                  <span className="hidden sm:inline">
+                    {ocrRunning
+                      ? `OCR ${ocrProgress}%`
+                      : isFr
+                      ? 'Éditer texte scanné (OCR)'
+                      : 'Edit Scanned Text (OCR)'}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   disabled={busy || !pdfBytes}
                   onClick={handleSaveAnnotatedPdf}
-                  className="h-8 px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="h-8 px-2.5 sm:px-3.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>{isFr ? 'Enregistrer PDF' : 'Save PDF'}</span>
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sm:hidden">PDF</span>
+                  <span className="hidden sm:inline">{isFr ? 'Enregistrer PDF' : 'Save PDF'}</span>
                 </button>
               </div>
             </div>
 
             {/* Selected Overlay Inspector Bar */}
             {selectedOverlay && selectedOverlay.pageIndex === activeOriginalPageIndex && (
-              <div className="px-4 sm:px-5 py-2 border-b border-blue-100 bg-[#F5F8FF] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-                <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+              <div className="px-2.5 sm:px-5 py-2 border-b border-blue-100 bg-[#F5F8FF] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 flex-1 min-w-0">
                   {selectedOverlay.kind === 'text' && (
                     <>
                       <textarea
@@ -2206,119 +2171,152 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                           updateOverlay(selectedOverlay.id, { text: e.target.value })
                         }
                         placeholder={isFr ? 'Tapez votre texte...' : 'Type your text...'}
-                        className="flex-1 min-w-[200px] max-w-md px-2.5 py-1.5 rounded-md border border-blue-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500 resize-none"
+                        className="w-full sm:flex-1 sm:min-w-[200px] sm:max-w-md px-2.5 py-1.5 rounded-md border border-blue-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500 resize-none"
                       />
 
-                      <div className="flex items-center gap-1 bg-white border border-blue-100 rounded-md px-1 py-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateOverlay(selectedOverlay.id, {
-                              fontSize: Math.max(9, (selectedOverlay.fontSize ?? 13) - 1),
-                            })
-                          }
-                          className="w-6 h-6 rounded hover:bg-blue-50 text-xs font-bold text-[#0F244D]"
-                        >
-                          −
-                        </button>
-                        <span className="text-xs font-mono font-bold text-[#0F244D] px-1 tabular-nums">
-                          {selectedOverlay.fontSize ?? 13}pt
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateOverlay(selectedOverlay.id, {
-                              fontSize: Math.min(32, (selectedOverlay.fontSize ?? 13) + 1),
-                            })
-                          }
-                          className="w-6 h-6 rounded hover:bg-blue-50 text-xs font-bold text-[#0F244D]"
-                        >
-                          +
-                        </button>
-                      </div>
+                      <div className="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-0.5 bg-white border border-blue-100 rounded-md px-1 py-0.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOverlay(selectedOverlay.id, {
+                                  fontSize: Math.max(9, (selectedOverlay.fontSize ?? 13) - 1),
+                                })
+                              }
+                              className="w-6 h-6 rounded hover:bg-blue-50 text-xs font-bold text-[#0F244D]"
+                            >
+                              −
+                            </button>
+                            <span className="text-xs font-mono font-bold text-[#0F244D] px-1 tabular-nums">
+                              {selectedOverlay.fontSize ?? 13}pt
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOverlay(selectedOverlay.id, {
+                                  fontSize: Math.min(32, (selectedOverlay.fontSize ?? 13) + 1),
+                                })
+                              }
+                              className="w-6 h-6 rounded hover:bg-blue-50 text-xs font-bold text-[#0F244D]"
+                            >
+                              +
+                            </button>
+                          </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateOverlay(selectedOverlay.id, { bold: !selectedOverlay.bold })
-                        }
-                        className={`h-7 px-2 rounded border text-xs font-bold inline-flex items-center ${
-                          selectedOverlay.bold
-                            ? 'bg-[#0F244D] border-[#0F244D] text-white'
-                            : 'bg-white border-blue-100 text-[#0F244D]'
-                        }`}
-                      >
-                        <Bold className="w-3.5 h-3.5" />
-                      </button>
-
-                      <div className="flex items-center gap-1.5">
-                        {PDF_TEXT_COLORS.map((c) => (
                           <button
-                            key={c.hex}
                             type="button"
-                            title={c.label}
-                            onClick={() => {
-                              setActiveTextColor(c.hex);
-                              updateOverlay(selectedOverlay.id, { colorHex: c.hex });
-                            }}
-                            className={`w-4 h-4 rounded-full ${c.swatchClass} ${
-                              (selectedOverlay.colorHex || '#0F172A') === c.hex
-                                ? 'ring-2 ring-offset-1 ring-blue-500'
-                                : 'opacity-75 hover:opacity-100'
+                            onClick={() =>
+                              updateOverlay(selectedOverlay.id, { bold: !selectedOverlay.bold })
+                            }
+                            className={`h-7 px-2 rounded border text-xs font-bold inline-flex items-center ${
+                              selectedOverlay.bold
+                                ? 'bg-[#0F244D] border-[#0F244D] text-white'
+                                : 'bg-white border-blue-100 text-[#0F244D]'
                             }`}
-                          />
-                        ))}
+                          >
+                            <Bold className="w-3.5 h-3.5" />
+                          </button>
+
+                          <div className="flex items-center gap-1.5">
+                            {PDF_TEXT_COLORS.map((c) => (
+                              <button
+                                key={c.hex}
+                                type="button"
+                                title={c.label}
+                                onClick={() => {
+                                  setActiveTextColor(c.hex);
+                                  updateOverlay(selectedOverlay.id, { colorHex: c.hex });
+                                }}
+                                className={`w-4 h-4 rounded-full ${c.swatchClass} ${
+                                  (selectedOverlay.colorHex || '#0F172A') === c.hex
+                                    ? 'ring-2 ring-offset-1 ring-blue-500'
+                                    : 'opacity-75 hover:opacity-100'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => deleteOverlay(selectedOverlay.id)}
+                          className="sm:hidden h-7 px-2.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{isFr ? 'Suppr.' : 'Del'}</span>
+                        </button>
                       </div>
                     </>
                   )}
 
                   {selectedOverlay.kind === 'highlight' && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#0F244D]">
-                        {isFr ? 'Couleur du surlignage :' : 'Highlight color:'}
-                      </span>
-                      {HIGHLIGHT_COLORS.map((c) => (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          title={c.label}
-                          onClick={() => {
-                            setActiveHighlightColor(c.hex);
-                            updateOverlay(selectedOverlay.id, { colorHex: c.hex });
-                          }}
-                          className={`w-5 h-5 rounded-full border border-slate-300 ${c.swatchClass} ${
-                            (selectedOverlay.colorHex || '#FDE047') === c.hex
-                              ? 'ring-2 ring-offset-1 ring-blue-500'
-                              : ''
-                          }`}
-                        />
-                      ))}
+                    <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-[#0F244D]">
+                          {isFr ? 'Couleur :' : 'Color:'}
+                        </span>
+                        {HIGHLIGHT_COLORS.map((c) => (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            title={c.label}
+                            onClick={() => {
+                              setActiveHighlightColor(c.hex);
+                              updateOverlay(selectedOverlay.id, { colorHex: c.hex });
+                            }}
+                            className={`w-5 h-5 rounded-full border border-slate-300 ${c.swatchClass} ${
+                              (selectedOverlay.colorHex || '#FDE047') === c.hex
+                                ? 'ring-2 ring-offset-1 ring-blue-500'
+                                : ''
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteOverlay(selectedOverlay.id)}
+                        className="sm:hidden h-7 px-2.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isFr ? 'Suppr.' : 'Del'}</span>
+                      </button>
                     </div>
                   )}
 
                   {(selectedOverlay.kind === 'whiteout' ||
                     selectedOverlay.kind === 'signature' ||
                     selectedOverlay.kind === 'image') && (
-                    <span className="text-xs font-semibold text-[#0F244D]">
-                      {selectedOverlay.kind === 'whiteout'
-                        ? isFr
-                          ? 'Masque sélectionné · Glissez pour déplacer ou redimensionner.'
-                          : 'Whiteout box selected · Drag to move or resize.'
-                        : selectedOverlay.kind === 'image'
-                        ? isFr
-                          ? 'Photo / tampon sélectionné · Glissez pour placer ou redimensionner depuis le coin bleu.'
-                          : 'Photo / stamp selected · Drag to move or resize from the blue corner handle.'
-                        : isFr
-                        ? 'Signature sélectionnée · Glissez pour positionner ou redimensionner.'
-                        : 'Signature selected · Drag to position or resize from the blue corner square.'}
-                    </span>
+                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                      <span className="text-xs font-semibold text-[#0F244D] leading-snug">
+                        {selectedOverlay.kind === 'whiteout'
+                          ? isFr
+                            ? 'Masque sélectionné · Glissez pour déplacer ou redimensionner.'
+                            : 'Whiteout box selected · Drag to move or resize.'
+                          : selectedOverlay.kind === 'image'
+                          ? isFr
+                            ? 'Photo / tampon sélectionné · Glissez pour déplacer ou redimensionner.'
+                            : 'Photo / stamp selected · Drag to move or resize.'
+                          : isFr
+                          ? 'Signature sélectionnée · Glissez pour placer ou redimensionner.'
+                          : 'Signature selected · Drag to position or resize.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => deleteOverlay(selectedOverlay.id)}
+                        className="sm:hidden h-7 px-2.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isFr ? 'Suppr.' : 'Del'}</span>
+                      </button>
+                    </div>
                   )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => deleteOverlay(selectedOverlay.id)}
-                  className="h-7 px-2.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                  className="hidden sm:inline-flex h-7 px-2.5 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold items-center gap-1 shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{isFr ? 'Supprimer' : 'Delete'}</span>
@@ -2326,115 +2324,135 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
               </div>
             )}
 
-            {/* 2-Column Visual PDF Workspace */}
-            <div className="flex-1 min-h-0 flex overflow-hidden">
-              {/* Left Page Thumbnails Rail (collapsible for full-width mobile editing) */}
+            {/* 2-Column Visual PDF Workspace (Overlay Drawer on Mobile, Side Rail on Desktop) */}
+            <div className="flex-1 min-h-0 flex overflow-hidden relative">
               {pagesDrawerOpen && (
-                <aside className="w-36 sm:w-44 border-r border-blue-100 bg-[#F5F8FF] overflow-y-auto p-3 space-y-3 shrink-0">
-                  <div className="text-[11px] font-bold text-slate-600 tabular-nums">
-                    {pdfPageOrder.length} {isFr ? 'page(s)' : 'page(s)'}
-                  </div>
-                  {pdfPageOrder.map((origIdx, orderPos) => {
-                    const thumb = pdfPages[origIdx];
-                    if (!thumb) return null;
-                    const active = orderPos === activeOrderPos;
-                    const countOnPage = overlays.filter((o) => o.pageIndex === origIdx).length;
-                    const rot = pageRotations[origIdx] || 0;
-                    return (
-                      <div
-                        key={`${origIdx}-${orderPos}`}
-                        className={`rounded-lg border p-1.5 bg-white transition-all ${
-                          active
-                            ? 'border-blue-600 ring-2 ring-blue-600/20'
-                            : 'border-blue-100 hover:border-blue-300'
-                        }`}
+                <>
+                  {/* Mobile backdrop behind pages drawer */}
+                  <div
+                    onClick={() => setPagesDrawerOpen(false)}
+                    className="fixed inset-0 z-30 bg-[#06132E]/45 lg:hidden"
+                    aria-hidden="true"
+                  />
+                  <aside className="fixed inset-y-0 left-0 z-40 w-60 max-w-[82vw] shadow-2xl lg:static lg:z-auto lg:w-44 lg:shadow-none border-r border-blue-100 bg-[#F5F8FF] overflow-y-auto p-3 space-y-3 shrink-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[11px] font-bold text-slate-600 tabular-nums">
+                        {pdfPageOrder.length} {isFr ? 'page(s)' : 'page(s)'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPagesDrawerOpen(false)}
+                        aria-label={isFr ? 'Fermer les pages' : 'Close pages'}
+                        className="lg:hidden w-7 h-7 rounded-md bg-white border border-blue-100 text-slate-600 flex items-center justify-center"
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveOrderPos(orderPos);
-                            setSelectedOverlayId(null);
-                          }}
-                          className="w-full block focus:outline-none overflow-hidden"
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {pdfPageOrder.map((origIdx, orderPos) => {
+                      const thumb = pdfPages[origIdx];
+                      if (!thumb) return null;
+                      const active = orderPos === activeOrderPos;
+                      const countOnPage = overlays.filter((o) => o.pageIndex === origIdx).length;
+                      const rot = pageRotations[origIdx] || 0;
+                      return (
+                        <div
+                          key={`${origIdx}-${orderPos}`}
+                          className={`rounded-lg border p-1.5 bg-white transition-all ${
+                            active
+                              ? 'border-blue-600 ring-2 ring-blue-600/20'
+                              : 'border-blue-100 hover:border-blue-300'
+                          }`}
                         >
-                          <img
-                            src={thumb.dataUrl}
-                            alt={`Page ${orderPos + 1}`}
-                            style={{ transform: rot ? `rotate(${rot}deg)` : undefined }}
-                            className="w-full h-28 object-contain bg-slate-50 rounded-xs border border-slate-100 transition-transform"
-                          />
-                        </button>
-                        <div className="pt-1.5 flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-bold text-[#0F244D] tabular-nums">
-                            {orderPos + 1}
-                            {countOnPage > 0 ? ` (${countOnPage})` : ''}
-                          </span>
-                          <div className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => handleRotatePdfPage(origIdx)}
-                              title={isFr ? 'Pivoter 90°' : 'Rotate 90°'}
-                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 flex items-center justify-center"
-                            >
-                              <RotateCw className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={orderPos === 0}
-                              onClick={() => movePdfPage(orderPos, -1)}
-                              aria-label="Move page up"
-                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={orderPos === pdfPageOrder.length - 1}
-                              onClick={() => movePdfPage(orderPos, 1)}
-                              aria-label="Move page down"
-                              className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={pdfPageOrder.length <= 1}
-                              onClick={() => deletePdfPage(orderPos)}
-                              aria-label="Delete page"
-                              className="w-5 h-5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 disabled:opacity-25 flex items-center justify-center"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveOrderPos(orderPos);
+                              setSelectedOverlayId(null);
+                              if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                                setPagesDrawerOpen(false);
+                              }
+                            }}
+                            className="w-full block focus:outline-none overflow-hidden"
+                          >
+                            <img
+                              src={thumb.dataUrl}
+                              alt={`Page ${orderPos + 1}`}
+                              style={{ transform: rot ? `rotate(${rot}deg)` : undefined }}
+                              className="w-full h-28 object-contain bg-slate-50 rounded-xs border border-slate-100 transition-transform"
+                            />
+                          </button>
+                          <div className="pt-1.5 flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-[#0F244D] tabular-nums">
+                              {orderPos + 1}
+                              {countOnPage > 0 ? ` (${countOnPage})` : ''}
+                            </span>
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleRotatePdfPage(origIdx)}
+                                title={isFr ? 'Pivoter 90°' : 'Rotate 90°'}
+                                className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 flex items-center justify-center"
+                              >
+                                <RotateCw className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={orderPos === 0}
+                                onClick={() => movePdfPage(orderPos, -1)}
+                                aria-label="Move page up"
+                                className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
+                              >
+                                <ArrowUp className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={orderPos === pdfPageOrder.length - 1}
+                                onClick={() => movePdfPage(orderPos, 1)}
+                                aria-label="Move page down"
+                                className="w-5 h-5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-700 disabled:opacity-25 flex items-center justify-center"
+                              >
+                                <ArrowDown className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pdfPageOrder.length <= 1}
+                                onClick={() => deletePdfPage(orderPos)}
+                                aria-label="Delete page"
+                                className="w-5 h-5 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600 disabled:opacity-25 flex items-center justify-center"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </aside>
+                      );
+                    })}
+                  </aside>
+                </>
               )}
 
               {/* Center Interactive PDF / Image Canvas */}
-              <div className="flex-1 min-w-0 overflow-auto bg-[#EEF4FF]/80 p-3 sm:p-6 flex flex-col items-center">
-                <div className="mb-2.5 text-xs font-semibold text-slate-600 text-center">
+              <div className="flex-1 min-w-0 overflow-auto bg-[#EEF4FF]/80 p-2 sm:p-6 flex flex-col items-center">
+                <div className="mb-2 text-[11px] sm:text-xs font-semibold text-slate-600 text-center max-w-xl px-1">
                   {(ocrWordsByPage[activeOriginalPageIndex] || []).length > 0
                     ? isFr
-                      ? 'Mode OCR actif : cliquez directement sur n’importe quel mot encadré en bleu pour le remplacer sans patch blanc.'
-                      : 'OCR active: click any blue-outlined word directly to edit it seamlessly with automatic paper-color matching.'
+                      ? 'OCR actif : touchez un mot encadré en bleu pour le modifier directement.'
+                      : 'OCR active: tap any blue-outlined word directly to edit it seamlessly.'
                     : pdfTool === 'text'
                     ? isFr
-                      ? 'Cliquez n’importe où sur la page pour placer du texte, ou glissez un élément existant.'
-                      : 'Click anywhere on the page to place text, or drag an existing item.'
+                      ? 'Touchez n’importe où sur la page pour ajouter du texte.'
+                      : 'Tap anywhere on the page to place text, or drag an existing item.'
                     : pdfTool === 'whiteout'
                     ? isFr
-                      ? 'Cliquez et glissez sur le texte à effacer, puis placez un nouveau texte par-dessus.'
-                      : 'Click and drag over old text to cover it cleanly, then place new text on top.'
+                      ? 'Glissez sur le texte à masquer, puis ajoutez votre nouveau texte.'
+                      : 'Drag over old text to cover it cleanly, then place new text on top.'
                     : pdfTool === 'highlight'
                     ? isFr
-                      ? 'Cliquez et glissez sur une ligne pour la surligner.'
-                      : 'Click and drag over any line to highlight it.'
+                      ? 'Glissez sur une ligne pour la surligner.'
+                      : 'Drag over any line to highlight it.'
                     : isFr
-                    ? 'Cliquez sur un élément pour le déplacer, le redimensionner ou le modifier.'
-                    : 'Click any item to move, resize, or edit it.'}
+                    ? 'Touchez un élément pour le déplacer, le redimensionner ou le modifier.'
+                    : 'Tap any item to move, resize, or edit it.'}
                 </div>
 
                 <div
@@ -2457,6 +2475,109 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     }`}
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Bottom Thumb-Reachable PDF Tool Dock (neat single row on mobile & desktop) */}
+            <div className="border-t border-blue-100 bg-white/95 backdrop-blur-sm px-2 sm:px-4 py-1.5 sm:py-2 shrink-0">
+              <div className="flex items-center lg:justify-center gap-1.5 overflow-x-auto">
+                {(
+                  [
+                    {
+                      id: 'select',
+                      shortLabel: isFr ? 'Déplacer' : 'Select',
+                      fullLabel: isFr ? 'Déplacer' : 'Select',
+                      Icon: MousePointer2,
+                    },
+                    {
+                      id: 'text',
+                      shortLabel: isFr ? 'Texte' : 'Text',
+                      fullLabel: isFr ? 'Ajouter texte' : 'Add text',
+                      Icon: Type,
+                    },
+                    {
+                      id: 'whiteout',
+                      shortLabel: isFr ? 'Masquer' : 'Whiteout',
+                      fullLabel: isFr ? 'Masquer (Blanc)' : 'Whiteout',
+                      Icon: Eraser,
+                    },
+                    {
+                      id: 'highlight',
+                      shortLabel: isFr ? 'Surligner' : 'Highlight',
+                      fullLabel: isFr ? 'Surligner' : 'Highlight',
+                      Icon: Highlighter,
+                    },
+                  ] as {
+                    id: PdfDrawTool;
+                    shortLabel: string;
+                    fullLabel: string;
+                    Icon: React.ComponentType<{ className?: string }>;
+                  }[]
+                ).map(({ id, shortLabel, fullLabel, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPdfTool(id)}
+                    className={`rounded-lg font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-[60px] sm:min-w-0 px-2 sm:px-3 py-1.5 sm:h-9 text-[10px] sm:text-xs transition-colors whitespace-nowrap shrink-0 ${
+                      pdfTool === id
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-[#F5F8FF] text-[#0F244D] hover:bg-blue-100/70'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+                    <span className="sm:hidden">{shortLabel}</span>
+                    <span className="hidden sm:inline">{fullLabel}</span>
+                  </button>
+                ))}
+
+                <div className="w-px h-7 bg-blue-100 shrink-0 mx-0.5" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSigModalOpen(true);
+                    setTimeout(clearSigCanvas, 30);
+                  }}
+                  className="rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#0F244D] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-[58px] sm:min-w-0 px-2 sm:px-3 py-1.5 sm:h-9 text-[10px] sm:text-xs whitespace-nowrap shrink-0"
+                >
+                  <PenTool className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600 shrink-0" />
+                  <span>{isFr ? 'Signer' : 'Sign'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => imageOverlayInputRef.current?.click()}
+                  className="rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#0F244D] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-[58px] sm:min-w-0 px-2 sm:px-3 py-1.5 sm:h-9 text-[10px] sm:text-xs whitespace-nowrap shrink-0"
+                >
+                  <ImagePlus className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600 shrink-0" />
+                  <span className="sm:hidden">{isFr ? 'Photo' : 'Photo'}</span>
+                  <span className="hidden sm:inline">{isFr ? 'Photo / Tampon' : 'Photo / Stamp'}</span>
+                </button>
+
+                {pdfFile && pdfFile.name.toLowerCase().endsWith('.pdf') && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleLoadWordFile(pdfFile)}
+                    className="rounded-lg border border-blue-200 bg-[#F5F8FF] hover:bg-blue-100/70 text-[#0F244D] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-[58px] sm:min-w-0 px-2 sm:px-3 py-1.5 sm:h-9 text-[10px] sm:text-xs whitespace-nowrap shrink-0"
+                  >
+                    <FileText className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600 shrink-0" />
+                    <span className="sm:hidden">Word</span>
+                    <span className="hidden sm:inline">
+                      {isFr ? 'Mode Texte Word' : 'Edit Full Text (Word)'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleExportCurrentPagePng}
+                  className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-w-[54px] sm:min-w-0 px-2 sm:px-3 py-1.5 sm:h-9 text-[10px] sm:text-xs whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600 shrink-0" />
+                  <span>PNG</span>
+                </button>
               </div>
             </div>
           </div>
@@ -2486,11 +2607,11 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
             </div>
 
             <div className="p-4 space-y-4">
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-[#EEF4FF] w-fit">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[#EEF4FF] w-full">
                 <button
                   type="button"
                   onClick={() => setSigTab('draw')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${
+                  className={`px-2 py-1.5 rounded-md text-xs font-bold text-center ${
                     sigTab === 'draw' ? 'bg-white text-[#0F244D] shadow-xs' : 'text-slate-600'
                   }`}
                 >
@@ -2499,7 +2620,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSigTab('type')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${
+                  className={`px-2 py-1.5 rounded-md text-xs font-bold text-center ${
                     sigTab === 'type' ? 'bg-white text-[#0F244D] shadow-xs' : 'text-slate-600'
                   }`}
                 >
@@ -2508,11 +2629,11 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSigTab('upload')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${
+                  className={`px-2 py-1.5 rounded-md text-xs font-bold text-center ${
                     sigTab === 'upload' ? 'bg-white text-[#0F244D] shadow-xs' : 'text-slate-600'
                   }`}
                 >
-                  {isFr ? 'Importer photo' : 'Upload image'}
+                  {isFr ? 'Importer' : 'Upload'}
                 </button>
               </div>
 

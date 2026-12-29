@@ -1251,25 +1251,28 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Headshot & Passport Photo Studio"
-      className="fixed inset-0 z-50 bg-[#06132E]/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#06132E]/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
     >
-      <div className="w-full max-w-5xl max-h-[94vh] bg-white rounded-3xl border border-slate-200/90 shadow-[0_32px_80px_-20px_rgba(6,19,46,0.48)] flex flex-col overflow-hidden">
+      <div className="w-full h-full sm:h-auto max-w-5xl sm:max-h-[94vh] bg-white rounded-none sm:rounded-3xl border-0 sm:border border-slate-200/90 shadow-[0_32px_80px_-20px_rgba(6,19,46,0.48)] flex flex-col overflow-hidden">
         {/* Bold Editorial Studio Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
-              <ScanFace className="w-5 h-5 text-sky-200" />
+        <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200/80 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white flex items-center justify-between gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <ScanFace className="w-4 h-4 sm:w-5 sm:h-5 text-sky-200" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-serif text-base sm:text-lg font-extrabold tracking-tight truncate">
-                  {isFr ? 'Headshot Pro & Photo Passeport' : 'Headshot Pro & Passport Studio'}
+                <h2 className="font-serif text-sm sm:text-lg font-extrabold tracking-tight truncate">
+                  <span className="sm:hidden">{isFr ? 'Photo Passeport & ID' : 'Passport & ID Studio'}</span>
+                  <span className="hidden sm:inline">
+                    {isFr ? 'Headshot Pro & Photo Passeport' : 'Headshot Pro & Passport Studio'}
+                  </span>
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold text-sky-200">
+                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold text-sky-200">
                   300 DPI · ICAO
                 </span>
               </div>
-              <p className="text-xs text-blue-100/85 truncate">
+              <p className="text-xs text-blue-100/85 truncate hidden sm:block">
                 {isFr
                   ? 'Formats passeport officiels, détourage du fond, guide biométrique, retouche lumière et planches prêtes à imprimer.'
                   : 'Official passport sizes, background cutout & replacement, biometric guide, studio relighting, and printable sheets.'}
@@ -1283,7 +1286,7 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
               onClose();
             }}
             aria-label={isFr ? 'Fermer' : 'Close'}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -1292,7 +1295,7 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
         {/* Main Studio Body */}
         <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 lg:grid-cols-[1.08fr_380px] divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80">
           {/* LEFT: Interactive Canvas Stage + Webcam + Biometric Overlay + AI Compliance */}
-          <div className="p-5 sm:p-6 bg-gradient-to-b from-[#F4F8FF] to-[#EEF3FB] flex flex-col items-center justify-start gap-4">
+          <div className="p-3.5 sm:p-6 bg-gradient-to-b from-[#F4F8FF] to-[#EEF3FB] flex flex-col items-center justify-start gap-3.5 sm:gap-4">
             <input
               ref={fileInputRef}
               type="file"

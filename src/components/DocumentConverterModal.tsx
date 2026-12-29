@@ -893,19 +893,19 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
             const dropped = Array.from(e.dataTransfer.files || []);
             if (dropped.length > 0) opts.onDropFiles(dropped);
           }}
-          className={`rounded-3xl border-2 border-dashed p-10 sm:p-14 text-center transition-all duration-300 shadow-[0_18px_48px_-24px_rgba(7,23,56,0.14)] ${
+          className={`rounded-2xl sm:rounded-3xl border-2 border-dashed p-5 sm:p-14 text-center transition-all duration-300 shadow-[0_18px_48px_-24px_rgba(7,23,56,0.14)] ${
             dragOver
               ? 'border-blue-600 bg-blue-50/80 scale-[1.005]'
               : 'border-blue-200/90 bg-white hover:border-blue-400'
           }`}
         >
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#071738] to-blue-600 text-white mx-auto flex items-center justify-center shadow-lg shadow-blue-900/20 mb-5">
-            <Icon className="w-7 h-7" />
+          <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#071738] to-blue-600 text-white mx-auto flex items-center justify-center shadow-lg shadow-blue-900/20 mb-4 sm:mb-5">
+            <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
-          <h2 className="font-serif text-2xl sm:text-3xl font-extrabold tracking-tight text-[#071738]">
+          <h2 className="font-serif text-xl sm:text-3xl font-extrabold tracking-tight text-[#071738]">
             {opts.title}
           </h2>
-          <p className="mt-2.5 text-sm text-slate-600 font-medium max-w-xl mx-auto leading-relaxed">
+          <p className="mt-2 sm:mt-2.5 text-xs sm:text-sm text-slate-600 font-medium max-w-xl mx-auto leading-relaxed">
             {opts.subtitle}
           </p>
 
@@ -954,23 +954,26 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
     >
       <div className="w-full h-full flex flex-col overflow-hidden">
         {/* Full-Width Deep Midnight Studio Top Bar */}
-        <header className="px-4 sm:px-6 lg:px-8 py-3.5 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white border-b border-white/10 shrink-0">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white border-b border-white/10 shrink-0">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{isFr ? 'Retour' : 'Back'}</span>
               </button>
-              <span className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 border border-white/20 hidden sm:flex items-center justify-center shrink-0">
                 <RefreshCw className="w-4 h-4 text-sky-200" />
               </span>
               <div className="min-w-0">
-                <h1 className="font-serif text-base sm:text-lg font-extrabold tracking-tight truncate">
-                  {isFr ? 'Convertisseur PDF, Word & Images' : 'PDF, Word & Image Converter'}
+                <h1 className="font-serif text-sm sm:text-lg font-extrabold tracking-tight truncate">
+                  <span className="sm:hidden">{isFr ? 'Convertisseur' : 'Converter'}</span>
+                  <span className="hidden sm:inline">
+                    {isFr ? 'Convertisseur PDF, Word & Images' : 'PDF, Word & Image Converter'}
+                  </span>
                 </h1>
                 <p className="text-[11.5px] text-blue-100/80 truncate hidden sm:block">
                   {isFr
@@ -980,22 +983,25 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {onOpenInEditor && (
                 <button
                   type="button"
                   onClick={() => onOpenInEditor({ mode: 'hub' })}
-                  className="h-9 px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap"
+                  className="h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap"
                 >
-                  <FileEdit className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{isFr ? 'Éditeur Word & PDF' : 'Word & PDF Editor'}</span>
+                  <FileEdit className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span className="sm:hidden">{isFr ? 'Éditeur' : 'Editor'}</span>
+                  <span className="hidden sm:inline">
+                    {isFr ? 'Éditeur Word & PDF' : 'Word & PDF Editor'}
+                  </span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label={isFr ? 'Fermer' : 'Close'}
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center shrink-0 transition-colors"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center shrink-0 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1005,7 +1011,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
 
         {/* Full-Width Pill Tool Switcher Bar */}
         <div className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 shrink-0">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-2 overflow-x-auto">
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-3 flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
             {tools.map((item) => {
               const Icon = item.icon;
               const active = tool === item.id;
@@ -1014,7 +1020,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => switchTool(item.id)}
-                  className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-2 transition-all duration-200 whitespace-nowrap shrink-0 ${
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all duration-200 whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-[#071738] text-white shadow-sm'
                       : 'bg-[#F4F8FF] border border-slate-200/80 text-[#071738] hover:border-blue-300 hover:bg-blue-50/70'
@@ -1030,7 +1036,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
 
         {/* Full-Page Scrollable Workspace */}
         <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 space-y-6">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-5 sm:space-y-6">
           {/* Status / Error Banners */}
           {busy && (
             <div className="flex items-center gap-2.5 px-4 py-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#071738] shadow-xs">
@@ -2351,10 +2357,10 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                     if (files[0]) void handleCompressUpload(files[0]);
                   },
                   optionsRow: (
-                    <div className="inline-flex rounded-full bg-slate-100 p-1 text-xs font-bold">
+                    <div className="flex flex-wrap items-center justify-center gap-1 rounded-2xl sm:rounded-full bg-slate-100 p-1 text-xs font-bold">
                       {(
                         [
-                          ['whatsapp', isFr ? 'Extrême (WhatsApp / <200 Ko)' : 'Extreme (WhatsApp / <200KB)'],
+                          ['whatsapp', isFr ? 'WhatsApp (<200 Ko)' : 'WhatsApp (<200KB)'],
                           ['balanced', isFr ? 'Recommandé' : 'Recommended'],
                           ['high', isFr ? 'Haute qualité' : 'High Quality'],
                         ] as const
@@ -2363,7 +2369,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                           key={lvl}
                           type="button"
                           onClick={() => setCompressLevel(lvl)}
-                          className={`px-3.5 py-1.5 rounded-full transition-colors ${
+                          className={`px-3 py-1.5 rounded-full transition-colors ${
                             compressLevel === lvl
                               ? 'bg-[#071738] text-white'
                               : 'text-slate-600 hover:text-[#071738]'
