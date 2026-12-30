@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import { createApiApp } from '../server';
+import { createApiApp } from '../server.js';
 
 const app = createApiApp();
 
 export default function handler(req: IncomingMessage, res: ServerResponse) {
-  if (req.url && req.url.startsWith('/api/index')) {
+  if (req.url) {
     try {
       const parsed = new URL(req.url, 'http://localhost');
       const origPath = parsed.searchParams.get('__path');

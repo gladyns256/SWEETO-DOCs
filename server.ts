@@ -14,10 +14,13 @@ import {
   type StoredSession,
   type StoredUser,
   type WorkspaceSnapshot,
-} from './server/supabaseStore';
+} from './server/supabaseStore.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename =
+  typeof import.meta !== 'undefined' && typeof import.meta.url === 'string'
+    ? fileURLToPath(import.meta.url)
+    : '';
+const __dirname = __filename ? path.dirname(__filename) : process.cwd();
 const persistence = new PersistenceStore(__dirname);
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -3413,7 +3416,8 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(/* @vite-ignore */ vitePkg);
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
