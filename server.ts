@@ -26,8 +26,12 @@ const persistence = new PersistenceStore(__dirname);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
+function cleanEnvValue(raw: string | undefined): string {
+  return (raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = cleanEnvValue(process.env.GEMINI_API_KEY);
   if (!apiKey) {
     throw new Error(
       'GEMINI_API_KEY is not configured. Please check your API key in Settings > Secrets.'

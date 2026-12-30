@@ -96,15 +96,17 @@ export class DuplicateEmailError extends Error {
   }
 }
 
+function cleanEnv(raw: string | undefined): string {
+  return (raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
 function resolveSupabaseConfig(): { url: string | null; secretKey: string | null } {
-  const projectRef = (process.env.SUPABASE_PROJECT_REF || '').trim();
-  const explicitUrl = (process.env.SUPABASE_URL || '').trim();
+  const projectRef = cleanEnv(process.env.SUPABASE_PROJECT_REF);
+  const explicitUrl = cleanEnv(process.env.SUPABASE_URL);
   const url = explicitUrl || (projectRef ? `https://${projectRef}.supabase.co` : '');
-  const secretKey = (
-    process.env.SUPABASE_SECRET_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    ''
-  ).trim();
+  const secretKey = cleanEnv(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
   if (!url || !secretKey) {
     return { url: url || null, secretKey: null };
   }
