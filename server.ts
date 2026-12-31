@@ -16,10 +16,12 @@ import {
   type WorkspaceSnapshot,
 } from './server/supabaseStore.js';
 import {
+  cleanEnvValue,
   GEMINI_PRIMARY_MODEL,
   getGeminiClient,
   isGeminiConfigured,
 } from './server/config/env.js';
+import { validateSafeRemoteUrl } from './server/utils/urlSecurity.js';
 import {
   createRateLimiter,
   securityHeadersMiddleware,
@@ -2951,6 +2953,232 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
     } catch (err) {
       const { status, message } = formatApiError(err);
       res.status(status).json({ error: message });
+    }
+  });
+
+  // Safe remote file import ("Import by URL") with SSRF protection & 10 MB size cap
+  app.post('/api/convert/fetch-url', async (req, res) => {
+    try {
+      const { url: rawUrl, locale } = req.body ?? {};
+      const isFr = locale === 'fr';
+      const check = validateSafeRemoteUrl(typeof rawUrl === 'string' ? rawUrl : '');
+      if (!check.ok) {
+        res.status(400).json({ error: check.error });
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15_000);
+      let response: Response;
+      try {
+        response = await fetch(check.url.toString(), {
+          signal: controller.signal,
+          redirect: 'follow',
+          headers: { 'User-Agent': 'SWEETO-DOCs-Importer/1.0' },
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (!response.ok) {
+        res.status(400).json({
+          error: isFr
+            ? `Impossible de télécharger ce lien (HTTP ${response.status}).`
+            : `Could not fetch file from URL (HTTP ${response.status}).`,
+        });
+        return;
+      }
+
+      // Re-validate final redirected URL against SSRF
+      if (response.url) {
+        const finalCheck = validateSafeRemoteUrl(response.url);
+        if (!finalCheck.ok) {
+          res.status(400).json({ error: finalCheck.error });
+          return;
+        }
+      }
+
+      const maxBytes = 10 * 1024 * 1024;
+      const contentLength = Number(response.headers.get('content-length') || 0);
+      if (contentLength > maxBytes) {
+        res.status(413).json({
+          error: isFr
+            ? 'Le fichier distant dépasse la limite de 10 Mo.'
+            : 'Remote file exceeds the 10 MB size limit.',
+        });
+        return;
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      if (arrayBuffer.byteLength === 0 || arrayBuffer.byteLength > maxBytes) {
+        res.status(400).json({
+          error: isFr
+            ? 'Fichier vide ou supérieur à 10 Mo.'
+            : 'File is empty or exceeds 10 MB.',
+        });
+        return;
+      }
+
+      const buf = Buffer.from(arrayBuffer);
+      const base64Data = buf.toString('base64');
+      const headerMime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const pathPart = decodeURIComponent(check.url.pathname.split('/').pop() || '');
+      const inferredName = pathPart && /\.[a-z0-9]{2,5}$/i.test(pathPart) ? pathPart : '';
+      const resolvedMime =
+        headerMime === DOCX_MIME || inferredName.toLowerCase().endsWith('.docx')
+          ? DOCX_MIME
+          : resolveServerMimeType(headerMime, inferredName || undefined, base64Data);
+
+      const allowedMimes = new Set([
+        'application/pdf',
+        DOCX_MIME,
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+      ]);
+      if (!allowedMimes.has(resolvedMime)) {
+        res.status(400).json({
+          error: isFr
+            ? 'Le lien doit pointer directement vers un PDF, Word (.docx) ou image (JPG/PNG/WebP).'
+            : 'URL must point directly to a PDF, Word (.docx), or image (JPG/PNG/WebP) file.',
+        });
+        return;
+      }
+
+      const ext =
+        resolvedMime === 'application/pdf'
+          ? '.pdf'
+          : resolvedMime === DOCX_MIME
+          ? '.docx'
+          : resolvedMime === 'image/png'
+          ? '.png'
+          : resolvedMime === 'image/webp'
+          ? '.webp'
+          : '.jpg';
+      const safeFileName = (inferredName || `imported-document${ext}`).replace(/[^a-zA-Z0-9À-ÿ._ -]/g, '_');
+
+      res.json({
+        fileName: safeFileName,
+        mimeType: resolvedMime,
+        sizeBytes: buf.byteLength,
+        base64Data,
+      });
+    } catch (err) {
+      const { status, message } = formatApiError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // Optional native vector PDF -> DOCX engine (CloudConvert API v2 or external pdf2docx worker)
+  // Gracefully returns { available: false } when no external key/worker is configured so browser
+  // Exact-Coordinate DOCX conversion activates seamlessly with zero errors.
+  app.post('/api/convert/vector-pdf-to-docx', async (req, res) => {
+    try {
+      const cloudConvertKey = cleanEnvValue(process.env.CLOUDCONVERT_API_KEY);
+      const workerUrl = cleanEnvValue(process.env.PDF2DOCX_WORKER_URL);
+
+      if (!cloudConvertKey && !workerUrl) {
+        res.json({ available: false, engine: 'browser-exact' });
+        return;
+      }
+
+      const { base64Data, fileName } = req.body ?? {};
+      const cleanBase64 = typeof base64Data === 'string' ? base64Data.trim() : '';
+      if (!cleanBase64 || cleanBase64.length > 15_000_000) {
+        res.status(400).json({ error: 'Invalid PDF payload (max 10 MB).' });
+        return;
+      }
+      const safeName =
+        (typeof fileName === 'string' && fileName.trim() ? fileName.trim() : 'document.pdf').replace(
+          /[^a-zA-Z0-9À-ÿ._ -]/g,
+          '_'
+        );
+
+      if (workerUrl) {
+        const wRes = await fetch(`${workerUrl.replace(/\/+$/, '')}/pdf-to-docx`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base64Data: cleanBase64, fileName: safeName }),
+        });
+        if (!wRes.ok) {
+          res.json({ available: false, engine: 'browser-exact' });
+          return;
+        }
+        const data = (await wRes.json()) as { base64Data?: string; sizeBytes?: number };
+        if (data.base64Data) {
+          res.json({
+            available: true,
+            engine: 'pdf2docx-worker',
+            fileName: safeName.replace(/\.pdf$/i, '') + '.docx',
+            sizeBytes: data.sizeBytes || Buffer.from(data.base64Data, 'base64').byteLength,
+            base64Data: data.base64Data,
+          });
+          return;
+        }
+      }
+
+      if (cloudConvertKey) {
+        const jobRes = await fetch('https://sync.api.cloudconvert.com/v2/jobs', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${cloudConvertKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            tasks: {
+              'import-pdf': {
+                operation: 'import/base64',
+                file: cleanBase64,
+                filename: safeName.endsWith('.pdf') ? safeName : `${safeName}.pdf`,
+              },
+              'convert-docx': {
+                operation: 'convert',
+                input: 'import-pdf',
+                input_format: 'pdf',
+                output_format: 'docx',
+              },
+              'export-docx': {
+                operation: 'export/url',
+                input: 'convert-docx',
+              },
+            },
+          }),
+        });
+
+        if (!jobRes.ok) {
+          res.json({ available: false, engine: 'browser-exact' });
+          return;
+        }
+        const jobJson = (await jobRes.json()) as {
+          data?: {
+            tasks?: Array<{
+              name?: string;
+              status?: string;
+              result?: { files?: Array<{ url?: string; filename?: string; size?: number }> };
+            }>;
+          };
+        };
+        const exportTask = jobJson.data?.tasks?.find((t) => t.name === 'export-docx');
+        const outFile = exportTask?.result?.files?.[0];
+        if (outFile?.url) {
+          const dlRes = await fetch(outFile.url);
+          if (dlRes.ok) {
+            const outBuf = Buffer.from(await dlRes.arrayBuffer());
+            res.json({
+              available: true,
+              engine: 'cloudconvert',
+              fileName: outFile.filename || safeName.replace(/\.pdf$/i, '') + '.docx',
+              sizeBytes: outBuf.byteLength,
+              base64Data: outBuf.toString('base64'),
+            });
+            return;
+          }
+        }
+      }
+
+      res.json({ available: false, engine: 'browser-exact' });
+    } catch {
+      res.json({ available: false, engine: 'browser-exact' });
     }
   });
 

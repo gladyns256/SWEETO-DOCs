@@ -45,6 +45,8 @@ import {
   ExactLayoutPage,
   extractExactLayoutPages,
 } from '../utils/exactLayoutDocx';
+import { ConvertFormat } from '../utils/batchConverter';
+import { UniversalBatchConverterBar } from './UniversalBatchConverterBar';
 
 import { DocumentEditorSeed } from './DocumentEditorModal';
 
@@ -1117,6 +1119,63 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
         {/* Full-Page Scrollable Workspace */}
         <div className="flex-1 min-h-0 overflow-y-auto">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-9 space-y-5 sm:space-y-6">
+          {/* Universal CloudConvert-Style Format Swapper, URL Import & Batch Queue */}
+          <UniversalBatchConverterBar
+            locale={locale}
+            fromFormat={
+              tool === 'word-to-pdf'
+                ? 'docx'
+                : tool === 'image-to-word' || tool === 'image-to-pdf'
+                ? 'jpg'
+                : 'pdf'
+            }
+            toFormat={
+              tool === 'word-to-pdf' || tool === 'image-to-pdf'
+                ? 'pdf'
+                : tool === 'pdf-to-image'
+                ? imgFormat === 'jpeg'
+                  ? 'jpg'
+                  : 'png'
+                : 'docx'
+            }
+            onChangePair={(nextFrom: ConvertFormat, nextTo: ConvertFormat) => {
+              if (nextFrom === 'pdf' && nextTo === 'docx') {
+                switchTool('pdf-to-word');
+              } else if (nextFrom === 'docx' && nextTo === 'pdf') {
+                switchTool('word-to-pdf');
+              } else if (nextFrom === 'pdf' && (nextTo === 'png' || nextTo === 'jpg')) {
+                setImgFormat(nextTo === 'jpg' ? 'jpeg' : 'png');
+                switchTool('pdf-to-image');
+              } else if ((nextFrom === 'jpg' || nextFrom === 'png') && nextTo === 'pdf') {
+                switchTool('image-to-pdf');
+              } else if ((nextFrom === 'jpg' || nextFrom === 'png') && nextTo === 'docx') {
+                switchTool('image-to-word');
+              }
+            }}
+            onInspectExactItem={(file, pages) => {
+              setWordFile(file);
+              setExactPages(pages);
+              setExactPageIdx(0);
+              setEditingBoxId(null);
+              setWordExportMode('exact-editable');
+              if (pages[0]?.originalDataUrl) {
+                setWordSourcePreview({
+                  dataUrl: pages[0].originalDataUrl,
+                  pageCount: pages.length,
+                  isObjectUrl: false,
+                });
+              }
+              if (tool !== 'pdf-to-word' && tool !== 'image-to-word') {
+                setTool(
+                  file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+                    ? 'pdf-to-word'
+                    : 'image-to-word'
+                );
+              }
+            }}
+            onNotify={onNotify}
+          />
+
           {/* Status / Error Banners */}
           {busy && (
             <div className="flex items-center gap-2.5 px-4 py-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#071738] shadow-xs">
