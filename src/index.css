@@ -1,9 +1,29 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Fraunces", ui-serif, Georgia, Cambria, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --bg-canvas: #F4F8FF;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF4FF;
+  --text-primary: #071738;
+  --text-secondary: #475569;
+  --border-default: #DBEAFE;
+}
+
+html.dark {
+  --bg-canvas: #081121;
+  --bg-surface: #0F1C33;
+  --bg-subtle: #162642;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --border-default: #1E355C;
+  color-scheme: dark;
 }
 
 @layer base {

@@ -42,7 +42,28 @@ import {
   UnlockTemplatesModal,
 } from './components/TemplatesHubView';
 import { WorkspaceHub } from './components/WorkspaceHub';
+import { AppShell, ShellNavId } from './components/AppShell';
+import { UnifiedDashboardView } from './components/UnifiedDashboardView';
+import {
+  DocumentsFilterView,
+  UnifiedDocumentsView,
+} from './components/UnifiedDocumentsView';
 import { parseAppRoute, viewToPath } from './utils/urlRouting';
+import { applyTheme, AppTheme, getStoredTheme } from './utils/theme';
+import {
+  buildUnifiedLibraryItems,
+  createFolderInMeta,
+  deleteFolderInMeta,
+  LibraryDocKind,
+  LibraryMetaState,
+  loadLibraryMeta,
+  moveDocsToFolderInMeta,
+  moveDocsToTrashInMeta,
+  purgeDocsFromMeta,
+  restoreDocsFromTrashInMeta,
+  saveLibraryMeta,
+  toggleStarInMeta,
+} from './utils/documentLibrary';
 
 const CareerSuiteModal = lazy(() =>
   import('./components/CareerSuiteModal').then((m) => ({ default: m.CareerSuiteModal }))
@@ -367,6 +388,29 @@ export default function App() {
   );
 
   const [locale, setLocale] = useState<UILocale>(() => loadUserLocale(currentUserId));
+  const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
+  const [workspaceMode, setWorkspaceMode] = useState<'personal' | 'business'>('personal');
+  const [shellSearchQuery, setShellSearchQuery] = useState('');
+  const [docsFilterView, setDocsFilterView] = useState<DocumentsFilterView>('all');
+  const [libraryMeta, setLibraryMeta] = useState<LibraryMetaState>(() =>
+    loadLibraryMeta(currentUserId)
+  );
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    setLibraryMeta(loadLibraryMeta(currentUserId));
+  }, [currentUserId]);
+
+  useEffect(() => {
+    saveLibraryMeta(currentUserId, libraryMeta);
+  }, [currentUserId, libraryMeta]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
   const [documents, setDocuments] = useState<CVDocument[]>(() =>
     loadUserDocuments(currentUserId)
   );
@@ -2833,11 +2877,118 @@ export default function App() {
     );
   };
 
-  const isHubView =
-    view === 'library' ||
-    view === 'templates' ||
-    view === 'documents' ||
-    view === 'letters';
+  const unifiedLibraryItems = useMemo(
+    () => buildUnifiedLibraryItems(documents, letters, libraryMeta),
+    [documents, letters, libraryMeta]
+  );
+
+  const trashCount = useMemo(
+    () => unifiedLibraryItems.filter((it) => Boolean(it.trashedAt)).length,
+    [unifiedLibraryItems]
+  );
+
+  const handleOpenLibraryItem = (id: string, kind: LibraryDocKind) => {
+    if (kind === 'cv') {
+      switchDocument(id);
+    } else {
+      handleOpenLetter(id);
+    }
+  };
+
+  const handleDuplicateLibraryItem = (id: string, kind: LibraryDocKind) => {
+    if (kind === 'cv') {
+      handleDuplicate(id);
+    } else {
+      handleDuplicateLetter(id);
+    }
+  };
+
+  const handleRenameLibraryItem = (id: string, kind: LibraryDocKind, nextTitle: string) => {
+    if (kind === 'cv') {
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === id ? { ...d, title: nextTitle, updatedAt: new Date().toISOString() } : d
+        )
+      );
+    } else {
+      setLetters((prev) =>
+        prev.map((l) =>
+          l.id === id ? { ...l, title: nextTitle, updatedAt: new Date().toISOString() } : l
+        )
+      );
+    }
+    showToast(locale === 'fr' ? 'Document renommé' : 'Document renamed');
+  };
+
+  const handleMoveItemsToTrash = (ids: string[]) => {
+    setLibraryMeta((prev) => moveDocsToTrashInMeta(prev, ids));
+    showToast(
+      locale === 'fr'
+        ? `${ids.length} document(s) déplacé(s) dans la corbeille`
+        : `Moved ${ids.length} document(s) to Trash`
+    );
+  };
+
+  const handleRestoreItemsFromTrash = (ids: string[]) => {
+    setLibraryMeta((prev) => restoreDocsFromTrashInMeta(prev, ids));
+    showToast(
+      locale === 'fr'
+        ? `${ids.length} document(s) restauré(s)`
+        : `Restored ${ids.length} document(s)`
+    );
+  };
+
+  const handleDeleteItemsPermanently = (
+    targets: Array<{ id: string; kind: LibraryDocKind }>
+  ) => {
+    const cvIds = new Set(targets.filter((t) => t.kind === 'cv').map((t) => t.id));
+    const letterIds = new Set(targets.filter((t) => t.kind === 'letter').map((t) => t.id));
+    if (cvIds.size > 0) {
+      setDocuments((prev) => prev.filter((d) => !cvIds.has(d.id)));
+    }
+    if (letterIds.size > 0) {
+      setLetters((prev) => prev.filter((l) => !letterIds.has(l.id)));
+    }
+    setLibraryMeta((prev) =>
+      purgeDocsFromMeta(
+        prev,
+        targets.map((t) => t.id)
+      )
+    );
+    showToast(
+      locale === 'fr'
+        ? `${targets.length} document(s) supprimé(s) définitivement`
+        : `Permanently deleted ${targets.length} document(s)`
+    );
+  };
+
+  const handleShellSelectNav = (nav: ShellNavId) => {
+    if (nav === 'dashboard') {
+      navigateTo('library');
+    } else if (nav === 'documents') {
+      setDocsFilterView('all');
+      navigateTo('documents');
+    } else if (nav === 'recent') {
+      setDocsFilterView('recent');
+      navigateTo('documents');
+    } else if (nav === 'starred') {
+      setDocsFilterView('starred');
+      navigateTo('documents');
+    } else if (nav === 'shared') {
+      setDocsFilterView('shared');
+      navigateTo('documents');
+    } else if (nav === 'trash') {
+      setDocsFilterView('trash');
+      navigateTo('documents');
+    } else if (nav === 'templates') {
+      openTemplatesPage('professions');
+    } else if (nav === 'settings') {
+      navigateTo('profile');
+    }
+  };
+
+  const isShellView = view === 'library' || view === 'documents';
+  const isHubView = view === 'templates' || view === 'letters';
   const isProfileView = view === 'profile';
   const isCenteredBar = isHubView || isProfileView;
   const isLetterView = view === 'letter-editor' || view === 'letter-preview';
@@ -2846,12 +2997,12 @@ export default function App() {
   return (
     <>
       <div
-        className={`no-print min-h-screen flex flex-col bg-[#F5F8FF] text-slate-900 ${
-          view !== 'landing' && view !== 'auth' ? 'pt-14' : ''
+        className={`no-print min-h-screen flex flex-col bg-[#F5F8FF] dark:bg-[#081121] text-slate-900 dark:text-slate-100 ${
+          view !== 'landing' && view !== 'auth' && !isShellView ? 'pt-14' : ''
         }`}
       >
-        {/* Fixed Sticky Blue & White Top Bar (Hidden on Public Home & Auth Pages) */}
-        {view !== 'landing' && view !== 'auth' && (
+        {/* Fixed Sticky Blue & White Top Bar (Hidden on Public Home, Auth & Unified AppShell Views) */}
+        {view !== 'landing' && view !== 'auth' && !isShellView && (
           <header
             className={`fixed top-0 inset-x-0 z-40 h-14 bg-white/95 backdrop-blur-sm text-slate-900 px-2.5 sm:px-5 border-b border-blue-100 ${
               isCenteredBar
@@ -3403,7 +3554,153 @@ export default function App() {
             />
           )}
 
-          {/* HUB VIEWS: My Library / Templates / CVs / Cover Letters */}
+          {/* UNIFIED APP SHELL: Page 2 (/app/dashboard) & Page 3 (/app/documents) */}
+          {isShellView && (
+            <AppShell
+              locale={locale}
+              theme={theme}
+              activeNav={
+                view === 'library'
+                  ? 'dashboard'
+                  : docsFilterView === 'recent'
+                  ? 'recent'
+                  : docsFilterView === 'starred'
+                  ? 'starred'
+                  : docsFilterView === 'shared'
+                  ? 'shared'
+                  : docsFilterView === 'trash'
+                  ? 'trash'
+                  : 'documents'
+              }
+              breadcrumb={
+                view === 'library'
+                  ? locale === 'fr'
+                    ? 'Tableau de bord'
+                    : 'Dashboard'
+                  : docsFilterView === 'trash'
+                  ? locale === 'fr'
+                    ? 'Corbeille'
+                    : 'Trash'
+                  : locale === 'fr'
+                  ? 'Mes Documents'
+                  : 'My Documents'
+              }
+              workspaceName={
+                workspaceMode === 'business'
+                  ? locale === 'fr'
+                    ? 'SWEETO Entreprise'
+                    : 'SWEETO Business'
+                  : authUser?.displayName ||
+                    currentUser.displayName ||
+                    (locale === 'fr' ? 'Espace Personnel' : 'Personal Workspace')
+              }
+              workspaceMode={workspaceMode}
+              trashCount={trashCount}
+              planTier={planTier}
+              saveState={authUser ? 'saved' : 'offline'}
+              searchQuery={shellSearchQuery}
+              authUser={authUser}
+              notificationsEnabled={notificationsEnabled}
+              notifications={notifications}
+              onChangeSearchQuery={setShellSearchQuery}
+              onSelectNav={handleShellSelectNav}
+              onToggleWorkspaceMode={setWorkspaceMode}
+              onToggleLocale={handleToggleLocale}
+              onToggleTheme={handleToggleTheme}
+              onOpenWordEditor={() => setDocEditorSeed({ mode: 'hub' })}
+              onOpenPdfStudio={() => setDocEditorSeed({ mode: 'hub' })}
+              onOpenCvBuilder={() => handleCreateBlank()}
+              onOpenLetterStudio={() => setSmartLetterStudioOpen(true)}
+              onOpenBusinessDocs={() => setInvoiceStudioOpen(true)}
+              onOpenPhotoStudio={() => setHeadshotModalOpen(true)}
+              onOpenConverter={() => setConverterTool('pdf-to-word')}
+              onOpenAiStudio={() => setDocEditorSeed({ mode: 'hub' })}
+              onOpenPricing={() => setUnlockModal({ open: true, reason: 'plans' })}
+              onOpenHelp={() => setHelpModalOpen(true)}
+              onOpenAuth={openAuth}
+              onLogout={handleLogout}
+              onGoHome={() => navigateTo('landing')}
+              onToggleNotifications={handleToggleNotifications}
+              onMarkNotificationRead={handleMarkNotificationRead}
+              onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+              onClearNotifications={handleClearNotifications}
+            >
+              {view === 'library' ? (
+                <UnifiedDashboardView
+                  locale={locale}
+                  userName={authUser?.displayName || profileDefaults.firstName || ''}
+                  workspaceName={
+                    workspaceMode === 'business'
+                      ? locale === 'fr'
+                        ? 'Espace Entreprise'
+                        : 'Business Workspace'
+                      : locale === 'fr'
+                      ? 'Espace Personnel'
+                      : 'Personal Workspace'
+                  }
+                  planTier={planTier}
+                  items={unifiedLibraryItems}
+                  searchQuery={shellSearchQuery}
+                  onChangeSearchQuery={setShellSearchQuery}
+                  onOpenWordEditor={() => setDocEditorSeed({ mode: 'hub' })}
+                  onOpenPdfStudio={() => setDocEditorSeed({ mode: 'hub' })}
+                  onCreateCv={() => handleCreateBlank()}
+                  onOpenBusinessDocs={() => setInvoiceStudioOpen(true)}
+                  onOpenPhotoStudio={() => setHeadshotModalOpen(true)}
+                  onOpenAiStudio={() => setDocEditorSeed({ mode: 'hub' })}
+                  onUploadFile={() => setDocEditorSeed({ mode: 'hub' })}
+                  onViewAllDocuments={() => {
+                    setDocsFilterView('all');
+                    navigateTo('documents');
+                  }}
+                  onOpenItem={handleOpenLibraryItem}
+                  onDuplicateItem={handleDuplicateLibraryItem}
+                  onRenameItem={handleRenameLibraryItem}
+                  onToggleStar={(id) => setLibraryMeta((prev) => toggleStarInMeta(prev, id))}
+                  onMoveToTrash={(id) => handleMoveItemsToTrash([id])}
+                  onOpenPricing={() => setUnlockModal({ open: true, reason: 'plans' })}
+                />
+              ) : (
+                <UnifiedDocumentsView
+                  locale={locale}
+                  initialFilter={docsFilterView}
+                  items={unifiedLibraryItems}
+                  folders={libraryMeta.folders}
+                  searchQuery={shellSearchQuery}
+                  onChangeSearchQuery={setShellSearchQuery}
+                  onCreateCv={() => handleCreateBlank()}
+                  onCreateLetter={() => handleCreateLetter()}
+                  onOpenWordEditor={() => setDocEditorSeed({ mode: 'hub' })}
+                  onUploadFile={() => setDocEditorSeed({ mode: 'hub' })}
+                  onOpenItem={handleOpenLibraryItem}
+                  onDuplicateItem={handleDuplicateLibraryItem}
+                  onRenameItem={handleRenameLibraryItem}
+                  onToggleStar={(id) => setLibraryMeta((prev) => toggleStarInMeta(prev, id))}
+                  onCreateFolder={(name) => {
+                    setLibraryMeta((prev) => createFolderInMeta(prev, name, createId('fld')));
+                    showToast(
+                      locale === 'fr' ? `Dossier « ${name} » créé` : `Folder "${name}" created`
+                    );
+                  }}
+                  onDeleteFolder={(folderId) => {
+                    setLibraryMeta((prev) => deleteFolderInMeta(prev, folderId));
+                    showToast(locale === 'fr' ? 'Dossier supprimé' : 'Folder deleted');
+                  }}
+                  onMoveDocsToFolder={(docIds, folderId) => {
+                    setLibraryMeta((prev) => moveDocsToFolderInMeta(prev, docIds, folderId));
+                    showToast(
+                      locale === 'fr' ? 'Document(s) déplacé(s)' : 'Moved document(s)'
+                    );
+                  }}
+                  onMoveDocsToTrash={handleMoveItemsToTrash}
+                  onRestoreDocsFromTrash={handleRestoreItemsFromTrash}
+                  onDeleteDocsPermanently={handleDeleteItemsPermanently}
+                />
+              )}
+            </AppShell>
+          )}
+
+          {/* HUB VIEWS: Templates & Legacy Cover Letters Shelf */}
           {isHubView && (
             <WorkspaceHub
               activeTab={view}
