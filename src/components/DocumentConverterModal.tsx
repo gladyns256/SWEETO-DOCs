@@ -151,7 +151,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   const [extractedDoc, setExtractedDoc] = useState<ExtractedDocStructure | null>(null);
   const [exactPages, setExactPages] = useState<ExactLayoutPage[]>([]);
   const [exactPageIdx, setExactPageIdx] = useState(0);
-  const [showExactOutlines, setShowExactOutlines] = useState(true);
+  const [showExactOutlines, setShowExactOutlines] = useState(false);
   const [editingBoxId, setEditingBoxId] = useState<string | null>(null);
   const [wordExportMode, setWordExportMode] = useState<'exact-editable' | 'structured'>(
     'exact-editable'

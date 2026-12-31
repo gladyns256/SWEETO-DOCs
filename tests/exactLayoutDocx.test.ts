@@ -8,6 +8,7 @@ import {
   ptToEmu,
   ptToPx96,
   ptToTwips,
+  resolveCleanPaperHex,
 } from '../src/utils/exactLayoutDocx';
 
 // Minimal valid 1x1 white PNG as data URL
@@ -144,5 +145,15 @@ describe('Exact-Coordinate Editable DOCX Engine', () => {
     // Verify landscape orientation AND exact width > height in page size
     expect(docXml).toContain('landscape');
     expect(docXml).toMatch(/w:pgSz[^>]*w:w="16838"[^>]*w:h="11906"|w:pgSz[^>]*w:h="11906"[^>]*w:w="16838"/);
+  });
+
+  it('resolves clean #FFFFFF paper even when box borders contain heavy black grid lines', () => {
+    const pixels = [
+      // 70% dark border/ink pixels + 30% white paper pixels
+      ...Array.from({ length: 70 }, () => ({ r: 15, g: 15, b: 15, lum: 15 })),
+      ...Array.from({ length: 30 }, () => ({ r: 252, g: 250, b: 248, lum: 250 })),
+    ];
+    const paper = resolveCleanPaperHex(pixels);
+    expect(paper.hex).toBe('#FFFFFF');
   });
 });

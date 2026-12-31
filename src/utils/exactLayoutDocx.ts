@@ -16,6 +16,13 @@ import { triggerBlobDownload } from './documentConverter';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
+export interface EraseRectPt {
+  xPt: number;
+  yPt: number;
+  widthPt: number;
+  heightPt: number;
+}
+
 export interface ExactTextBox {
   id: string;
   text: string;
@@ -27,6 +34,8 @@ export interface ExactTextBox {
   widthPt: number;
   /** Height in PDF points */
   heightPt: number;
+  /** Tight per-span rects (before line grouping) so erasure preserves vertical grid dividers */
+  eraseRects?: EraseRectPt[];
   /** Font size in PDF points */
   fontSizePt: number;
   bold: boolean;
@@ -191,6 +200,12 @@ export function groupSpansIntoExactBoxes(
       yPt: yMin,
       widthPt: Math.max(6, xMax - xMin),
       heightPt: Math.max(6, yMax - yMin),
+      eraseRects: grp.map((g) => ({
+        xPt: g.xPt,
+        yPt: g.yPt,
+        widthPt: g.widthPt,
+        heightPt: g.heightPt,
+      })),
       fontSizePt: Math.max(5.5, Math.min(48, Number(weightedFontSize.toFixed(1)))),
       bold: boldCount >= grp.length / 2,
       italic: italicCount > grp.length / 2,
@@ -202,7 +217,40 @@ export function groupSpansIntoExactBoxes(
 }
 
 /**
- * Samples the paper background color around a box AND the ink color inside the box
+ * Picks the true paper/cell background color from a set of sampled RGB pixels using the
+ * brightest 15% (85th-100th percentile) so dark box borders or adjacent grid lines NEVER
+ * contaminate white paper into gray or brown.
+ */
+export function resolveCleanPaperHex(
+  pixels: Array<{ r: number; g: number; b: number; lum: number }>
+): { hex: string; r: number; g: number; b: number; lum: number } {
+  if (pixels.length === 0) {
+    return { hex: '#FFFFFF', r: 255, g: 255, b: 255, lum: 255 };
+  }
+  const sorted = [...pixels].sort((a, b) => b.lum - a.lum);
+  const topCount = Math.max(1, Math.ceil(sorted.length * 0.15));
+  const topSlice = sorted.slice(0, topCount);
+  const avgR = topSlice.reduce((s, p) => s + p.r, 0) / topSlice.length;
+  const avgG = topSlice.reduce((s, p) => s + p.g, 0) / topSlice.length;
+  const avgB = topSlice.reduce((s, p) => s + p.b, 0) / topSlice.length;
+  const avgLum = 0.299 * avgR + 0.587 * avgG + 0.114 * avgB;
+  const chroma = Math.max(avgR, avgG, avgB) - Math.min(avgR, avgG, avgB);
+
+  // Snap clean white/near-white paper directly to pure #FFFFFF so no faint gray/brown tint shows
+  if (avgLum >= 230 && chroma <= 18) {
+    return { hex: '#FFFFFF', r: 255, g: 255, b: 255, lum: 255 };
+  }
+  return {
+    hex: `#${toHexByte(avgR)}${toHexByte(avgG)}${toHexByte(avgB)}`,
+    r: Math.round(avgR),
+    g: Math.round(avgG),
+    b: Math.round(avgB),
+    lum: avgLum,
+  };
+}
+
+/**
+ * Samples the paper background color around/inside a box AND the ink color inside the box
  * directly from an existing 2D canvas context.
  */
 function sampleBoxColorsFromCanvas(
@@ -215,7 +263,7 @@ function sampleBoxColorsFromCanvas(
   hPx: number
 ): { bgHex: string; inkHex: string; looksBold: boolean } {
   try {
-    const pad = 3;
+    const pad = 2;
     const rx0 = Math.max(0, Math.floor(xPx) - pad);
     const ry0 = Math.max(0, Math.floor(yPx) - pad);
     const rx1 = Math.min(canvasW - 1, Math.ceil(xPx + wPx) + pad);
@@ -224,7 +272,7 @@ function sampleBoxColorsFromCanvas(
     const sh = Math.max(1, ry1 - ry0 + 1);
 
     const data = ctx.getImageData(rx0, ry0, sw, sh).data;
-    const borderSamples: Array<{ r: number; g: number; b: number; lum: number }> = [];
+    const allSamples: Array<{ r: number; g: number; b: number; lum: number }> = [];
     const innerSamples: Array<{ r: number; g: number; b: number; lum: number }> = [];
 
     const readPx = (px: number, py: number) => {
@@ -235,40 +283,31 @@ function sampleBoxColorsFromCanvas(
       return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b };
     };
 
-    for (let px = 0; px < sw; px += 2) {
-      borderSamples.push(readPx(px, 0));
-      borderSamples.push(readPx(px, sh - 1));
-    }
-    for (let py = 0; py < sh; py += 2) {
-      borderSamples.push(readPx(0, py));
-      borderSamples.push(readPx(sw - 1, py));
-    }
-
-    const innerStepX = Math.max(1, Math.floor(sw / 36));
-    const innerStepY = Math.max(1, Math.floor(sh / 16));
-    for (let py = Math.min(pad, sh - 1); py < Math.max(1, sh - pad); py += innerStepY) {
-      for (let px = Math.min(pad, sw - 1); px < Math.max(1, sw - pad); px += innerStepX) {
-        innerSamples.push(readPx(px, py));
+    const stepX = Math.max(1, Math.floor(sw / 40));
+    const stepY = Math.max(1, Math.floor(sh / 18));
+    for (let py = 0; py < sh; py += stepY) {
+      for (let px = 0; px < sw; px += stepX) {
+        const sample = readPx(px, py);
+        allSamples.push(sample);
+        if (px >= pad && px < sw - pad && py >= pad && py < sh - pad) {
+          innerSamples.push(sample);
+        }
       }
     }
 
-    // Background = brightest 65% of perimeter pixels (avoids thin dark grid lines)
-    borderSamples.sort((a, b) => b.lum - a.lum);
-    const bgSlice = borderSamples.slice(0, Math.max(1, Math.ceil(borderSamples.length * 0.65)));
-    const bgR = bgSlice.reduce((s, p) => s + p.r, 0) / bgSlice.length;
-    const bgG = bgSlice.reduce((s, p) => s + p.g, 0) / bgSlice.length;
-    const bgB = bgSlice.reduce((s, p) => s + p.b, 0) / bgSlice.length;
-    const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
-    const bgHex = `#${toHexByte(bgR)}${toHexByte(bgG)}${toHexByte(bgB)}`;
+    const paper = resolveCleanPaperHex(allSamples);
+    const bgLum = paper.lum;
+    const bgHex = paper.hex;
 
-    // Ink = darkest 18% of inner pixels significantly darker than background
-    innerSamples.sort((a, b) => a.lum - b.lum);
-    const darkPixels = innerSamples.filter((p) => bgLum - p.lum > 35);
-    const darkRatio = innerSamples.length > 0 ? darkPixels.length / innerSamples.length : 0;
+    // Ink = darkest pixels inside box significantly darker than background
+    const inkSource = innerSamples.length > 0 ? innerSamples : allSamples;
+    inkSource.sort((a, b) => a.lum - b.lum);
+    const darkPixels = inkSource.filter((p) => bgLum - p.lum > 40);
+    const darkRatio = inkSource.length > 0 ? darkPixels.length / inkSource.length : 0;
 
     let inkHex = '#111827';
     if (darkPixels.length > 0) {
-      const inkSlice = darkPixels.slice(0, Math.max(1, Math.ceil(darkPixels.length * 0.45)));
+      const inkSlice = darkPixels.slice(0, Math.max(1, Math.ceil(darkPixels.length * 0.4)));
       const inR = inkSlice.reduce((s, p) => s + p.r, 0) / inkSlice.length;
       const inG = inkSlice.reduce((s, p) => s + p.g, 0) / inkSlice.length;
       const inB = inkSlice.reduce((s, p) => s + p.b, 0) / inkSlice.length;
@@ -281,10 +320,19 @@ function sampleBoxColorsFromCanvas(
   }
 }
 
+function parseHexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [255, 255, 255];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
 /**
- * Erases detected text boxes from a cloned canvas using smart pixel-aware paper replacement:
- * only replaces pixels inside each text box that are darker than the sampled background
- * (or close to ink), preserving crisp grid lines at box boundaries and subtle tinted shading.
+ * Erases detected text from a cloned canvas WITHOUT creating muddy gray/brown rectangles
+ * and WITHOUT erasing horizontal or vertical form gridlines / box borders.
  */
 function buildCleanBackgroundDataUrl(
   sourceCanvas: HTMLCanvasElement,
@@ -303,18 +351,93 @@ function buildCleanBackgroundDataUrl(
   const scaleY = clean.height / Math.max(1, pageHeightPt);
 
   for (const box of boxes) {
-    const xPx = Math.max(0, Math.floor(box.xPt * scaleX) - 1);
-    const yPx = Math.max(0, Math.floor(box.yPt * scaleY) - 1);
-    const wPx = Math.min(clean.width - xPx, Math.ceil(box.widthPt * scaleX) + 2);
-    const hPx = Math.min(clean.height - yPx, Math.ceil(box.heightPt * scaleY) + 2);
-    if (wPx < 2 || hPx < 2) continue;
+    const [bgR, bgG, bgB] = parseHexToRgb(box.bgHex || '#FFFFFF');
+    const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+    const rects: EraseRectPt[] =
+      box.eraseRects && box.eraseRects.length > 0
+        ? box.eraseRects
+        : [{ xPt: box.xPt, yPt: box.yPt, widthPt: box.widthPt, heightPt: box.heightPt }];
 
-    // Fill smoothly with sampled paper color (inset slightly so thin table borders stay crisp)
-    ctx.fillStyle = box.bgHex || '#FFFFFF';
-    ctx.fillRect(xPx, yPx, wPx, hPx);
+    for (const r of rects) {
+      const x0 = Math.max(0, Math.floor(r.xPt * scaleX));
+      const y0 = Math.max(0, Math.floor(r.yPt * scaleY));
+      const wPx = Math.min(clean.width - x0, Math.ceil(r.widthPt * scaleX) + 1);
+      const hPx = Math.min(clean.height - y0, Math.ceil(r.heightPt * scaleY) + 1);
+      if (wPx < 2 || hPx < 2) continue;
+
+      // Expand sample window by 3px vertically & horizontally to detect continuous border lines
+      const pad = 3;
+      const sx0 = Math.max(0, x0 - pad);
+      const sy0 = Math.max(0, y0 - pad);
+      const sx1 = Math.min(clean.width - 1, x0 + wPx - 1 + pad);
+      const sy1 = Math.min(clean.height - 1, y0 + hPx - 1 + pad);
+      const sw = sx1 - sx0 + 1;
+      const sh = sy1 - sy0 + 1;
+
+      const imgData = ctx.getImageData(sx0, sy0, sw, sh);
+      const pixels = imgData.data;
+
+      const isDark = (px: number, py: number) => {
+        const i = (py * sw + px) * 4;
+        const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+        return bgLum - lum > 28;
+      };
+
+      // Detect continuous horizontal rules (table/form top or bottom borders)
+      const protectedRows = new Uint8Array(sh);
+      if (sw >= 10) {
+        for (let py = 0; py < sh; py++) {
+          let darkCount = 0;
+          for (let px = 0; px < sw; px++) {
+            if (isDark(px, py)) darkCount++;
+          }
+          if (darkCount / sw >= 0.78) {
+            protectedRows[py] = 1;
+          }
+        }
+      }
+
+      // Detect continuous vertical grid dividers (like letter-box cell walls in passport forms)
+      const protectedCols = new Uint8Array(sw);
+      if (sh >= 8) {
+        for (let px = 0; px < sw; px++) {
+          let darkCount = 0;
+          for (let py = 0; py < sh; py++) {
+            if (isDark(px, py)) darkCount++;
+          }
+          if (darkCount / sh >= 0.76) {
+            protectedCols[px] = 1;
+          }
+        }
+      }
+
+      // Replace only non-border ink pixels inside the inner text rect with clean paper color
+      const ix0 = x0 - sx0;
+      const iy0 = y0 - sy0;
+      const ix1 = Math.min(sw, ix0 + wPx);
+      const iy1 = Math.min(sh, iy0 + hPx);
+
+      for (let py = iy0; py < iy1; py++) {
+        if (protectedRows[py]) continue;
+        for (let px = ix0; px < ix1; px++) {
+          if (protectedCols[px]) continue;
+          const i = (py * sw + px) * 4;
+          const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+          // Only erase ink/anti-aliased text pixels; leave pure paper pixels untouched
+          if (bgLum - lum > 14) {
+            pixels[i] = bgR;
+            pixels[i + 1] = bgG;
+            pixels[i + 2] = bgB;
+            pixels[i + 3] = 255;
+          }
+        }
+      }
+
+      ctx.putImageData(imgData, sx0, sy0);
+    }
   }
 
-  return clean.toDataURL('image/jpeg', 0.93);
+  return clean.toDataURL('image/png');
 }
 
 /**
