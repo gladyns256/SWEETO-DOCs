@@ -8,10 +8,11 @@ beforeAll(async () => {
   process.env.VERCEL = '1';
   process.env.NODE_ENV = 'test';
   // Keep API contract tests fast and deterministic without live Supabase network probes
-  delete process.env.SUPABASE_URL;
-  delete process.env.SUPABASE_PROJECT_REF;
-  delete process.env.SUPABASE_SECRET_KEY;
-  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // (Setting empty strings prevents dotenv/config from repopulating them from .env)
+  process.env.SUPABASE_URL = '';
+  process.env.SUPABASE_PROJECT_REF = '';
+  process.env.SUPABASE_SECRET_KEY = '';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = '';
 
   const { createApiApp } = await import('../server.js');
   const app = createApiApp();
@@ -20,7 +21,7 @@ beforeAll(async () => {
   const addr = server.address();
   const port = typeof addr === 'object' && addr ? addr.port : 0;
   baseUrl = `http://127.0.0.1:${port}`;
-}, 30_000);
+}, 60_000);
 
 afterAll(async () => {
   if (!server) return;

@@ -25,7 +25,6 @@ import { PDFDocument } from 'pdf-lib';
 import { UILocale } from '../types/cv';
 import {
   convertImagesToPdf,
-  downloadExactVisualDocAsWord,
   downloadStructuredDocAsWord,
   downloadTextAsPdf,
   ExtractedDocStructure,
@@ -41,6 +40,11 @@ import {
   triggerBlobDownload,
   triggerDataUrlDownload,
 } from '../utils/documentConverter';
+import {
+  downloadExactLayoutDocx,
+  ExactLayoutPage,
+  extractExactLayoutPages,
+} from '../utils/exactLayoutDocx';
 
 import { DocumentEditorSeed } from './DocumentEditorModal';
 
@@ -145,7 +149,14 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   const [wordFile, setWordFile] = useState<File | null>(null);
   const [wordSourcePreview, setWordSourcePreview] = useState<WordSourcePreview | null>(null);
   const [extractedDoc, setExtractedDoc] = useState<ExtractedDocStructure | null>(null);
-  const [wordExportMode, setWordExportMode] = useState<'structured' | 'exact'>('structured');
+  const [exactPages, setExactPages] = useState<ExactLayoutPage[]>([]);
+  const [exactPageIdx, setExactPageIdx] = useState(0);
+  const [showExactOutlines, setShowExactOutlines] = useState(true);
+  const [editingBoxId, setEditingBoxId] = useState<string | null>(null);
+  const [wordExportMode, setWordExportMode] = useState<'exact-editable' | 'structured'>(
+    'exact-editable'
+  );
+  const [loadingStructured, setLoadingStructured] = useState(false);
 
   // PDF -> Image state
   const [pdfImgFile, setPdfImgFile] = useState<File | null>(null);
@@ -227,6 +238,9 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
       setWordFile(null);
       setWordSourcePreview(null);
       setExtractedDoc(null);
+      setExactPages([]);
+      setExactPageIdx(0);
+      setEditingBoxId(null);
     }
     setTool(next);
     resetMessages();
@@ -310,47 +324,55 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
     setWordFile(file);
     setWordSourcePreview(null);
     setExtractedDoc(null);
+    setExactPages([]);
+    setExactPageIdx(0);
+    setEditingBoxId(null);
+    setWordExportMode('exact-editable');
     setBusy(true);
     setStatusText(
       isFr
-        ? 'Chargement de l’aperçu et extraction du texte...'
-        : 'Loading preview and extracting document structure...'
+        ? 'Analyse de la mise en page exacte (logos, tableaux, bordures et zones éditables)...'
+        : 'Analyzing exact page layout (logos, borders, stamps & editable text boxes)...'
     );
 
     const isPdf =
       file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
-    // Immediately show source preview while extraction runs in parallel
-    let previewPromise: Promise<void> = Promise.resolve();
-    if (isPdf) {
-      previewPromise = renderPdfFirstPageThumbnail(file, 0.9)
+    // Immediately show quick source preview while exact layout engine processes
+    if (!isPdf) {
+      const url = trackObjectUrl(URL.createObjectURL(file));
+      setWordSourcePreview({ dataUrl: url, isObjectUrl: true, pageCount: 1 });
+    } else {
+      void renderPdfFirstPageThumbnail(file, 0.8)
         .then((thumb) => {
           if (thumb.dataUrl) {
-            setWordSourcePreview({
-              dataUrl: thumb.dataUrl,
-              pageCount: thumb.pageCount,
-              isObjectUrl: false,
-            });
+            setWordSourcePreview((prev) =>
+              prev ?? {
+                dataUrl: thumb.dataUrl,
+                pageCount: thumb.pageCount,
+                isObjectUrl: false,
+              }
+            );
           }
         })
-        .catch(() => {
-          // Non-fatal: continue with Word extraction even if PDF thumbnail fails
-        });
-    } else {
-      const url = trackObjectUrl(URL.createObjectURL(file));
-      setWordSourcePreview({ dataUrl: url, isObjectUrl: true });
+        .catch(() => {});
     }
 
     try {
-      const [doc] = await Promise.all([
-        extractDocumentForWord(file, locale),
-        previewPromise,
-      ]);
-      setExtractedDoc(doc);
+      const pages = await extractExactLayoutPages(file, (msg) => setStatusText(msg));
+      setExactPages(pages);
+      if (pages[0]?.originalDataUrl) {
+        setWordSourcePreview({
+          dataUrl: pages[0].originalDataUrl,
+          pageCount: pages.length,
+          isObjectUrl: false,
+        });
+      }
+      const totalBoxes = pages.reduce((acc, p) => acc + p.boxes.length, 0);
       setSuccessMsg(
         isFr
-          ? 'Aperçu prêt ! Comparez votre document source et le rendu Word avant de télécharger.'
-          : 'Preview ready! Compare your source file and Word sheet below before downloading.'
+          ? `Mise en page exacte prête (${pages.length} page(s), ${totalBoxes} zones de texte modifiables). Cliquez sur n’importe quel texte ou téléchargez le .docx !`
+          : `Exact layout ready (${pages.length} page(s), ${totalBoxes} editable text boxes). Click any text to edit inline or download .docx!`
       );
     } catch (err) {
       setError(
@@ -366,25 +388,70 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
     }
   };
 
+  const ensureStructuredExtraction = async (): Promise<ExtractedDocStructure | null> => {
+    if (extractedDoc) return extractedDoc;
+    if (!wordFile) return null;
+    setLoadingStructured(true);
+    setError(null);
+    try {
+      const doc = await extractDocumentForWord(wordFile, locale);
+      setExtractedDoc(doc);
+      return doc;
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isFr
+          ? 'Extraction structurée impossible.'
+          : 'Could not build reflowable tables right now.'
+      );
+      return null;
+    } finally {
+      setLoadingStructured(false);
+    }
+  };
+
+  const handleSwitchWordMode = (nextMode: 'exact-editable' | 'structured') => {
+    setWordExportMode(nextMode);
+    if (nextMode === 'structured' && !extractedDoc && wordFile && !loadingStructured) {
+      void ensureStructuredExtraction();
+    }
+  };
+
+  const handleUpdateExactBoxText = (pageIndex: number, boxId: string, nextText: string) => {
+    setExactPages((prev) =>
+      prev.map((pg, idx) =>
+        idx !== pageIndex
+          ? pg
+          : {
+              ...pg,
+              boxes: pg.boxes.map((b) => (b.id === boxId ? { ...b, text: nextText } : b)),
+            }
+      )
+    );
+  };
+
   const handleDownloadExtractedWord = async () => {
     if (!wordFile) return;
-    if (wordExportMode === 'structured' && !extractedDoc) return;
     setBusy(true);
     resetMessages();
     try {
-      if (wordExportMode === 'exact') {
+      if (wordExportMode === 'exact-editable') {
+        if (exactPages.length === 0) return;
         setStatusText(
           isFr
-            ? 'Création du .docx visuel identique (logos, tableaux et tampons)...'
-            : 'Building 100% visually identical .docx (logos, tables & stamps)...'
+            ? 'Assemblage du fichier Word (.docx) à mise en page exacte...'
+            : 'Building layout-exact editable Word (.docx) file...'
         );
-        await downloadExactVisualDocAsWord(wordFile, wordFile.name);
-      } else if (extractedDoc) {
-        await downloadStructuredDocAsWord(extractedDoc, wordFile.name);
+        await downloadExactLayoutDocx(exactPages, wordFile.name);
+      } else {
+        const doc = extractedDoc || (await ensureStructuredExtraction());
+        if (!doc) return;
+        await downloadStructuredDocAsWord(doc, wordFile.name);
       }
       const msg = isFr
-        ? 'Fichier Word (.docx) téléchargé'
-        : 'Word (.docx) file downloaded';
+        ? 'Fichier Word (.docx) téléchargé — ouvrez-le dans Microsoft Word pour éditer chaque texte !'
+        : 'Word (.docx) downloaded — open in Microsoft Word to edit any text in place!';
       setSuccessMsg(msg);
       onNotify?.(msg, 'neutral');
     } catch (err) {
@@ -1158,11 +1225,17 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                 </div>
               )}
 
-              {(wordSourcePreview || extractedDoc) && (
+              {(wordSourcePreview || extractedDoc || exactPages.length > 0) && (() => {
+                const activeExactPage = exactPages[exactPageIdx] || exactPages[0] || null;
+                const activeSourceImg =
+                  activeExactPage?.originalDataUrl || wordSourcePreview?.dataUrl || '';
+                const totalWordPages =
+                  exactPages.length || wordSourcePreview?.pageCount || 1;
+                return (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                   {/* Left: Original Source File Preview */}
                   <div className="rounded-3xl border border-slate-200/85 bg-white shadow-sm overflow-hidden flex flex-col">
-                    <div className="px-5 py-3.5 bg-[#F5F8FF] border-b border-slate-200/70 flex items-center justify-between gap-2">
+                    <div className="px-5 py-3.5 bg-[#F5F8FF] border-b border-slate-200/70 flex items-center justify-between gap-2 flex-wrap">
                       <div className="text-xs font-bold text-[#071738] inline-flex items-center gap-1.5">
                         <Eye className="w-3.5 h-3.5 text-blue-600" />
                         <span>
@@ -1174,49 +1247,67 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                             ? 'Image originale'
                             : 'Original image preview'}
                         </span>
-                        {wordSourcePreview?.pageCount && (
-                          <span className="font-mono text-slate-500 font-semibold tabular-nums">
-                            · {isFr ? 'Page 1 /' : 'Page 1 of'} {wordSourcePreview.pageCount}
-                          </span>
+                        <span className="font-mono text-slate-500 font-semibold tabular-nums">
+                          · {isFr ? 'Page' : 'Page'} {exactPageIdx + 1} / {totalWordPages}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {exactPages.length > 1 && (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={exactPageIdx <= 0}
+                              onClick={() => setExactPageIdx((i) => Math.max(0, i - 1))}
+                              className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:bg-blue-50 disabled:opacity-40 flex items-center justify-center"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exactPageIdx >= exactPages.length - 1}
+                              onClick={() =>
+                                setExactPageIdx((i) => Math.min(exactPages.length - 1, i + 1))
+                              }
+                              className="w-7 h-7 rounded-full border border-slate-200 bg-white hover:bg-blue-50 disabled:opacity-40 flex items-center justify-center"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                        {activeSourceImg && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightbox({
+                                src: activeSourceImg,
+                                title: wordFile?.name || (isFr ? 'Document original' : 'Original file'),
+                                subtitle: `${isFr ? 'Page' : 'Page'} ${exactPageIdx + 1} / ${totalWordPages}`,
+                              })
+                            }
+                            className="h-8 px-3 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-[11px] font-bold inline-flex items-center gap-1"
+                          >
+                            <ZoomIn className="w-3 h-3 text-blue-600" />
+                            <span>{isFr ? 'Agrandir' : 'Zoom'}</span>
+                          </button>
                         )}
                       </div>
-                      {wordSourcePreview?.dataUrl && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setLightbox({
-                              src: wordSourcePreview.dataUrl,
-                              title: wordFile?.name || (isFr ? 'Document original' : 'Original file'),
-                              subtitle: wordSourcePreview.pageCount
-                                ? isFr
-                                  ? `Page 1 sur ${wordSourcePreview.pageCount}`
-                                  : `Page 1 of ${wordSourcePreview.pageCount}`
-                                : undefined,
-                            })
-                          }
-                          className="h-8 px-3 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-[11px] font-bold inline-flex items-center gap-1"
-                        >
-                          <ZoomIn className="w-3 h-3 text-blue-600" />
-                          <span>{isFr ? 'Agrandir' : 'Zoom'}</span>
-                        </button>
-                      )}
                     </div>
-                    <div className="flex-1 bg-[#EEF4FF]/60 p-5 flex items-center justify-center min-h-[420px] lg:min-h-[540px] max-h-[68vh] overflow-hidden">
-                      {wordSourcePreview?.dataUrl ? (
+                    <div className="flex-1 bg-[#EEF4FF]/60 p-4 sm:p-5 flex items-center justify-center min-h-[420px] lg:min-h-[540px] max-h-[68vh] overflow-auto">
+                      {activeSourceImg ? (
                         <button
                           type="button"
                           onClick={() =>
                             setLightbox({
-                              src: wordSourcePreview.dataUrl,
+                              src: activeSourceImg,
                               title: wordFile?.name || (isFr ? 'Aperçu' : 'Preview'),
                             })
                           }
                           className="group relative max-h-full max-w-full focus:outline-none"
                         >
                           <img
-                            src={wordSourcePreview.dataUrl}
+                            src={activeSourceImg}
                             alt={wordFile?.name || 'Source preview'}
-                            className="max-h-[500px] max-w-full object-contain rounded-lg border border-slate-200 bg-white shadow-md transition-transform group-hover:scale-[1.01]"
+                            className="max-h-[520px] max-w-full object-contain rounded-lg border border-slate-200 bg-white shadow-md transition-transform group-hover:scale-[1.01]"
                           />
                         </button>
                       ) : (
@@ -1228,20 +1319,48 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Right: Extracted Editable Word Preview */}
+                  {/* Right: Exact-Coordinate Editable Word Preview */}
                   <div className="rounded-3xl border border-slate-200/85 bg-white shadow-sm overflow-hidden flex flex-col">
                     <div className="px-4 sm:px-5 py-3 bg-[#F5F8FF] border-b border-slate-200/70 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="text-xs font-bold text-[#071738]">
-                          {isFr ? 'Aperçu Word (.docx)' : 'Word (.docx) sheet preview'}
-                          {extractedDoc && wordExportMode === 'structured' && (
+                          {isFr ? 'Aperçu Word (.docx)' : 'Word (.docx) output'}
+                          {wordExportMode === 'exact-editable' && activeExactPage && (
+                            <span className="font-mono text-blue-700 font-semibold tabular-nums ml-1.5">
+                              · {activeExactPage.boxes.length}{' '}
+                              {isFr ? 'zones éditables' : 'editable boxes'}
+                            </span>
+                          )}
+                          {wordExportMode === 'structured' && extractedDoc && (
                             <span className="font-mono text-blue-700 font-semibold tabular-nums ml-1.5">
                               · {extractedDoc.blocks.length} {isFr ? 'blocs' : 'blocks'}
                             </span>
                           )}
                         </div>
-                        {(extractedDoc || wordFile) && (
+                        {(exactPages.length > 0 || extractedDoc || wordFile) && (
                           <div className="flex items-center gap-1.5 flex-wrap">
+                            {wordExportMode === 'exact-editable' && activeExactPage && (
+                              <button
+                                type="button"
+                                onClick={() => setShowExactOutlines((v) => !v)}
+                                className={`h-8 px-2.5 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                                  showExactOutlines
+                                    ? 'border-blue-300 bg-blue-50 text-[#092D64]'
+                                    : 'border-slate-200 bg-white text-slate-600'
+                                }`}
+                              >
+                                <FileEdit className="w-3 h-3 text-blue-600" />
+                                <span>
+                                  {showExactOutlines
+                                    ? isFr
+                                      ? 'Cadres ON'
+                                      : 'Boxes ON'
+                                    : isFr
+                                    ? 'Cadres OFF'
+                                    : 'Boxes OFF'}
+                                </span>
+                              </button>
+                            )}
                             {onOpenInEditor && wordFile && (
                               <button
                                 type="button"
@@ -1253,37 +1372,19 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                                     sourceFilename: wordFile.name,
                                   })
                                 }
-                                title={
-                                  isFr
-                                    ? 'Garder 100% du design original (logo, tampon, tableau) et modifier les textes directement sur le PDF'
-                                    : 'Keep 100% of original logo, stamp & borders and edit text directly on the PDF via OCR'
-                                }
-                                className="h-8 px-3 rounded-full border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#092D64] text-[11px] font-bold inline-flex items-center gap-1"
+                                className="h-8 px-2.5 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-[11px] font-bold inline-flex items-center gap-1"
                               >
                                 <Eye className="w-3 h-3 text-blue-600" />
-                                <span>{isFr ? 'Éditer sur PDF (100% fidèle)' : 'Edit on PDF (100% look)'}</span>
-                              </button>
-                            )}
-                            {onOpenInEditor && extractedDoc && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() =>
-                                  onOpenInEditor({
-                                    mode: 'word',
-                                    structure: extractedDoc,
-                                    sourceFilename: wordFile?.name || 'document.docx',
-                                  })
-                                }
-                                className="h-8 px-3 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-[11px] font-bold inline-flex items-center gap-1"
-                              >
-                                <FileEdit className="w-3 h-3 text-blue-600" />
-                                <span>{isFr ? 'Éditer Word' : 'Edit text'}</span>
+                                <span>{isFr ? 'Studio PDF' : 'PDF Studio'}</span>
                               </button>
                             )}
                             <button
                               type="button"
-                              disabled={busy || (wordExportMode === 'structured' && !extractedDoc)}
+                              disabled={
+                                busy ||
+                                (wordExportMode === 'exact-editable' && exactPages.length === 0) ||
+                                (wordExportMode === 'structured' && !extractedDoc && loadingStructured)
+                              }
                               onClick={handleDownloadExtractedWord}
                               className="h-8 px-3.5 rounded-full bg-[#071738] hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
                             >
@@ -1294,58 +1395,183 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                         )}
                       </div>
 
-                      {/* Mode Switcher: Editable Tables & Layout vs Exact Visual Page */}
+                      {/* Mode Switcher: Exact Editable Layout vs Reflowable Word */}
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-100/80">
                         <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-slate-200">
                           <button
                             type="button"
-                            onClick={() => setWordExportMode('structured')}
+                            onClick={() => handleSwitchWordMode('exact-editable')}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                              wordExportMode === 'exact-editable'
+                                ? 'bg-[#092D64] text-white'
+                                : 'text-slate-600 hover:text-[#092D64]'
+                            }`}
+                          >
+                            {isFr ? 'Mise en page exacte (Éditable)' : 'Exact Editable Layout (.docx)'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSwitchWordMode('structured')}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
                               wordExportMode === 'structured'
                                 ? 'bg-[#092D64] text-white'
                                 : 'text-slate-600 hover:text-[#092D64]'
                             }`}
                           >
-                            {isFr ? 'Tableaux & Texte modifiables' : 'Editable Tables & Layout'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setWordExportMode('exact')}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
-                              wordExportMode === 'exact'
-                                ? 'bg-[#092D64] text-white'
-                                : 'text-slate-600 hover:text-[#092D64]'
-                            }`}
-                          >
-                            {isFr ? 'Aspect 100% identique (.docx)' : 'Exact Visual Page (.docx)'}
+                            {isFr ? 'Texte & Tableaux fluides' : 'Reflowable Tables & Text'}
                           </button>
                         </div>
                         <span className="text-[10.5px] text-slate-500">
-                          {wordExportMode === 'structured'
+                          {wordExportMode === 'exact-editable'
                             ? isFr
-                              ? 'Tableaux, colonnes et chiffres modifiables dans Word'
-                              : 'Real Word tables, columns & editable text'
+                              ? 'Cliquez sur n’importe quel texte ci-dessous pour le modifier avant export Word'
+                              : 'Click any text below to edit in place — logos, borders & stamps stay identical'
                             : isFr
-                            ? 'Conserve logos, tampons et cadres à l’identique dans Word'
-                            : 'Keeps logos, stamps & exact borders pixel-for-pixel in Word'}
+                            ? 'Tableaux et paragraphes Word classiques (idéal CV / lettres)'
+                            : 'Standard flowing Word tables & paragraphs (best for letters/CVs)'}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex-1 bg-slate-100/70 p-4 sm:p-5 overflow-y-auto min-h-[420px] lg:min-h-[540px] max-h-[68vh]">
-                      {wordExportMode === 'exact' && wordSourcePreview?.dataUrl ? (
-                        <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-3 flex flex-col items-center gap-3">
-                          <img
-                            src={wordSourcePreview.dataUrl}
-                            alt={wordFile?.name || 'Exact Word visual preview'}
-                            className="max-w-full max-h-[480px] object-contain border border-slate-100 shadow-xs"
-                          />
-                          <p className="text-[11px] text-slate-500 text-center max-w-md">
-                            {isFr
-                              ? 'Ce mode exporte chaque page à l’identique dans Microsoft Word (.docx). Pour modifier un mot ou un chiffre tout en gardant ce design exact, cliquez sur « Éditer sur PDF (100% fidèle) ».'
-                              : 'This mode embeds every page identically inside Word (.docx). To change text or numbers while keeping this exact design, click "Edit on PDF (100% look)" above.'}
-                          </p>
-                        </div>
+                    <div className="flex-1 bg-slate-100/70 p-4 sm:p-5 overflow-auto min-h-[420px] lg:min-h-[540px] max-h-[68vh]">
+                      {wordExportMode === 'exact-editable' ? (
+                        activeExactPage ? (
+                          <div className="flex flex-col items-center gap-3">
+                            {/* Interactive Exact-Coordinate Word Page Canvas */}
+                            <div
+                              style={{
+                                aspectRatio: `${activeExactPage.pageWidthPt} / ${activeExactPage.pageHeightPt}`,
+                                containerType: 'inline-size',
+                              }}
+                              className="relative w-full max-w-[660px] bg-white border border-slate-300 shadow-md overflow-hidden select-none"
+                            >
+                              {/* Layer 1: Clean Graphics Background (Logos, Borders, Stamps, Signatures) */}
+                              <img
+                                src={activeExactPage.cleanBgDataUrl}
+                                alt="Word background graphics layer"
+                                draggable={false}
+                                className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                              />
+
+                              {/* Layer 2: Exact-Coordinate Editable Text Boxes */}
+                              {activeExactPage.boxes.map((box) => {
+                                const leftPct = (box.xPt / activeExactPage.pageWidthPt) * 100;
+                                const topPct = (box.yPt / activeExactPage.pageHeightPt) * 100;
+                                const widthPct = Math.min(
+                                  100 - leftPct,
+                                  ((box.widthPt + Math.max(8, box.fontSizePt)) /
+                                    activeExactPage.pageWidthPt) *
+                                    100
+                                );
+                                const heightPct =
+                                  ((box.heightPt + 2) / activeExactPage.pageHeightPt) * 100;
+                                const fontSizeCqw =
+                                  (box.fontSizePt / activeExactPage.pageWidthPt) * 100;
+                                const isEditing = editingBoxId === box.id;
+
+                                return (
+                                  <div
+                                    key={box.id}
+                                    style={{
+                                      left: `${leftPct}%`,
+                                      top: `${topPct}%`,
+                                      width: `${Math.max(widthPct, 4)}%`,
+                                      minHeight: `${Math.max(heightPct, 1.4)}%`,
+                                      fontSize: `${fontSizeCqw.toFixed(3)}cqw`,
+                                      lineHeight: 1.08,
+                                      fontFamily: box.fontFamily,
+                                      fontWeight: box.bold ? 700 : 400,
+                                      fontStyle: box.italic ? 'italic' : 'normal',
+                                      color: box.colorHex,
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingBoxId(box.id);
+                                    }}
+                                    title={
+                                      isFr
+                                        ? 'Cliquez pour modifier ce texte'
+                                        : 'Click to edit this text'
+                                    }
+                                    className={`absolute z-10 cursor-text transition-colors ${
+                                      isEditing
+                                        ? 'z-30 bg-white/95 ring-2 ring-blue-600 rounded-[2px]'
+                                        : showExactOutlines
+                                        ? 'hover:bg-blue-500/10 hover:ring-1 hover:ring-blue-500/70 border border-dashed border-blue-400/45 rounded-[1px]'
+                                        : 'hover:bg-blue-500/10 hover:ring-1 hover:ring-blue-500/60'
+                                    }`}
+                                  >
+                                    {isEditing ? (
+                                      <input
+                                        type="text"
+                                        autoFocus
+                                        value={box.text}
+                                        onChange={(e) =>
+                                          handleUpdateExactBoxText(
+                                            exactPageIdx,
+                                            box.id,
+                                            e.target.value
+                                          )
+                                        }
+                                        onBlur={() => setEditingBoxId(null)}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' || e.key === 'Escape') {
+                                            setEditingBoxId(null);
+                                          }
+                                        }}
+                                        style={{
+                                          fontSize: 'inherit',
+                                          fontFamily: 'inherit',
+                                          fontWeight: 'inherit',
+                                          fontStyle: 'inherit',
+                                          color: 'inherit',
+                                        }}
+                                        className="w-full min-w-[40px] bg-transparent outline-none p-0 m-0 leading-none"
+                                      />
+                                    ) : (
+                                      <span className="block whitespace-nowrap overflow-visible">
+                                        {box.text}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-center gap-2 text-[10.5px] text-slate-500">
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 font-semibold text-[#092D64]">
+                                {activeExactPage.sourceMode === 'pdf-text'
+                                  ? isFr
+                                    ? 'Texte vectoriel PDF exact'
+                                    : 'Exact PDF Vector Text'
+                                  : isFr
+                                  ? 'OCR haute précision (Scan/Image)'
+                                  : 'High-Precision OCR (Scan/Image)'}
+                              </span>
+                              <span>·</span>
+                              <span>
+                                {Math.round(activeExactPage.pageWidthPt)}×
+                                {Math.round(activeExactPage.pageHeightPt)} pt (
+                                {activeExactPage.pageWidthPt > activeExactPage.pageHeightPt
+                                  ? isFr
+                                    ? 'Paysage'
+                                    : 'Landscape'
+                                  : 'Portrait'}
+                                )
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-full flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-500 py-14">
+                            <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                            <span>
+                              {statusText ||
+                                (isFr
+                                  ? 'Reconstruction exacte de la page Word...'
+                                  : 'Reconstructing exact Word page layout...')}
+                            </span>
+                          </div>
+                        )
                       ) : extractedDoc ? (
                         <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-4 sm:p-6 space-y-3 text-[11px] text-slate-800">
                           {extractedDoc.title && (
@@ -1543,7 +1769,8 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
