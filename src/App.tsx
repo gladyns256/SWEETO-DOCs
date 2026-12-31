@@ -3245,9 +3245,9 @@ export default function App() {
                         : 'AI Review (missing skills, formatting & job tailoring)'
                     }
                     aria-label={locale === 'fr' ? 'Analyse IA' : 'AI Review'}
-                    className="h-8 sm:h-9 px-2 sm:px-3 flex items-center justify-center gap-1.5 rounded-md border border-blue-200 bg-[#F5F8FF] text-blue-700 hover:bg-blue-50 hover:border-blue-300 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                    className="h-8 sm:h-9 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-full border border-blue-200 bg-[#EEF3FA] text-[#092D64] hover:bg-blue-100 hover:border-[#2463EB] text-xs font-bold transition-colors whitespace-nowrap shrink-0"
                   >
-                    <ClipboardCheck className="w-4 h-4" />
+                    <ClipboardCheck className="w-3.5 h-3.5 text-[#2463EB]" />
                     <span className="hidden sm:inline">
                       {locale === 'fr' ? 'Analyse IA' : 'AI Review'}
                     </span>
@@ -3260,7 +3260,7 @@ export default function App() {
                       setTopMenuOpen((o) => !o);
                     }}
                     aria-label={locale === 'fr' ? 'Plus d’options' : 'More options'}
-                    className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-md border border-blue-100 text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 transition-colors"
+                    className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-full border border-slate-200 text-slate-700 hover:text-[#092D64] hover:border-[#2463EB] hover:bg-blue-50/70 transition-colors"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -3275,9 +3275,9 @@ export default function App() {
                       title={locale === 'fr' ? 'Exporter en PDF ou Word' : 'Export as PDF or Word'}
                       aria-label={locale === 'fr' ? 'Exporter en PDF ou Word' : 'Export as PDF or Word'}
                       aria-expanded={downloadMenuOpen}
-                      className="h-8 sm:h-9 px-2 sm:px-3 flex items-center justify-center gap-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+                      className="h-8 sm:h-9 px-3 sm:px-4 flex items-center justify-center gap-1.5 rounded-full bg-[#092D64] hover:bg-[#2463EB] text-white text-xs font-extrabold shadow-sm transition-colors whitespace-nowrap shrink-0"
                     >
-                      <Download className="w-4 h-4" />
+                      <Download className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">
                         {locale === 'fr' ? 'Exporter' : 'Export'}
                       </span>
@@ -3938,7 +3938,7 @@ export default function App() {
                 onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
               />
 
-              <div className="hidden xl:block h-full min-h-0 border-l border-zinc-200">
+              <div className="hidden xl:block h-full min-h-0 border-l border-slate-200/90">
                 <PreviewDesk
                   locale={locale}
                   templateId={activeDoc.templateId}
@@ -4153,7 +4153,7 @@ export default function App() {
                 onChange={updateActiveLetter}
               />
 
-              <div className="hidden xl:block h-full min-h-0 border-l border-zinc-200">
+              <div className="hidden xl:block h-full min-h-0 border-l border-slate-200/90">
                 <PreviewDesk
                   locale={locale}
                   templateMode="letter"

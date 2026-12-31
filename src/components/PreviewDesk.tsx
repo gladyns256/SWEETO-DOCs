@@ -466,15 +466,14 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
         'Template';
 
   return (
-    <div className="flex flex-col h-full bg-[#EFEEE9] min-h-0 relative">
-      {/* Quiet Top Utility Strip (Zoom + Undo/Redo + Extracted Blank Toggle) */}
-      <div className="shrink-0 h-10 bg-[#F8F8F6] border-b border-zinc-200/90 px-3 sm:px-4 flex items-center justify-between gap-2">
+    <div className="flex flex-col h-full bg-[#E8EEF8] min-h-0 relative">
+      {/* Crisp Studio Top Utility Strip (Template Pill + Zoom Capsule + Undo/Redo) */}
+      <div className="shrink-0 h-11 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-medium text-zinc-700 truncate">
+          <span className="px-2.5 py-0.5 rounded-full bg-[#EEF3FA] border border-blue-200/70 text-[11px] font-extrabold text-[#092D64] truncate">
             {activeTemplateName}
           </span>
-          <span className="text-zinc-300 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="text-[11px] font-mono tabular-nums text-zinc-500 hidden sm:inline whitespace-nowrap">
+          <span className="text-[11px] font-mono tabular-nums text-slate-500 hidden sm:inline whitespace-nowrap">
             {paperSize === 'a4' ? 'A4' : 'Letter'} · {wordCount}{' '}
             {locale === 'fr' ? 'mots' : 'words'}
           </span>
@@ -581,7 +580,7 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
           <div className={`flex flex-col ${frameWidthClass} shrink-0`}>
             <div className={`relative ${frameWidthClass} ${frameHeightClass}`}>
               <div
-                className={`origin-top-left ${spec.scale} shadow-[0_14px_38px_-10px_rgba(24,24,27,0.16),0_2px_6px_rgba(24,24,27,0.05)] ring-1 ring-zinc-900/[0.07] bg-white inline-block`}
+                className={`origin-top-left ${spec.scale} shadow-[0_22px_50px_-14px_rgba(9,45,100,0.22),0_4px_12px_rgba(9,45,100,0.08)] ring-1 ring-slate-900/[0.08] bg-white inline-block rounded-[2px]`}
               >
                 {renderPaper(isExtracted && blankPreview)}
               </div>
@@ -589,11 +588,11 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
 
             {/* Bottom-right Download Button & quiet hint right under the sheet */}
             <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-[11px] font-medium text-slate-600">
                 {interactiveHint
                   ? locale === 'fr'
-                    ? 'Touchez une rubrique pour modifier'
-                    : 'Tap any section to edit'
+                    ? 'Touchez une rubrique sur la feuille pour modifier'
+                    : 'Click any section on the sheet to edit'
                   : `${
                       paperSize === 'a4'
                         ? 'A4'
@@ -609,9 +608,9 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
                     <button
                       type="button"
                       onClick={onDownloadWord}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-blue-200 bg-white hover:bg-blue-50 hover:border-blue-400 text-[#1E3A8A] text-xs font-semibold shadow-2xs transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-white hover:bg-blue-50 hover:border-[#2463EB] text-[#092D64] text-xs font-bold shadow-xs transition-all whitespace-nowrap shrink-0"
                     >
-                      <FileText className="w-3.5 h-3.5 text-blue-600" />
+                      <FileText className="w-3.5 h-3.5 text-[#2463EB]" />
                       <span>Word (.docx)</span>
                     </button>
                   )}
@@ -619,10 +618,10 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
                     <button
                       type="button"
                       onClick={onDownloadPdf}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#092D64] hover:bg-[#2463EB] text-white text-xs font-extrabold shadow-md shadow-[#092D64]/20 transition-all whitespace-nowrap shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>{locale === 'fr' ? 'PDF' : 'PDF'}</span>
+                      <span>{locale === 'fr' ? 'Télécharger PDF' : 'Download PDF'}</span>
                     </button>
                   )}
                 </div>
@@ -633,7 +632,7 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
       </div>
 
       {/* Bottom Floating 5-Tool Studio Dock + Upward Popovers */}
-      <div className="shrink-0 relative px-3 pb-3 pt-1.5 bg-[#EFEEE9]/95 border-t border-zinc-200/80 z-20">
+      <div className="shrink-0 relative px-3 pb-3 pt-2 bg-[#E8EEF8]/95 border-t border-slate-200/80 z-20">
         {/* POPOVER 1: TEMPLATES CAROUSEL */}
         {openPopover === 'templates' && (
           <div className="absolute bottom-full left-3 right-3 mb-2 bg-white border border-zinc-200 rounded-lg shadow-xl p-3 z-30">
@@ -1240,20 +1239,21 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
           </div>
         )}
 
-        {/* The 5-Button Floating White Control Bar */}
-        <div className="max-w-md mx-auto bg-white border border-zinc-200 rounded-lg shadow-sm px-2 py-1.5 flex items-center justify-between gap-1">
+        {/* The 5-Button Floating White Control Dock */}
+        <div className="max-w-md mx-auto bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-lg shadow-[#092D64]/10 px-2 py-1.5 flex items-center justify-between gap-1">
           <button
             type="button"
             onClick={() => togglePopover('templates')}
             aria-label={s.templates}
             aria-expanded={openPopover === 'templates'}
-            className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+            className={`h-8 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-bold transition-all whitespace-nowrap ${
               openPopover === 'templates'
-                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                : 'text-zinc-700 hover:bg-zinc-100 border border-transparent'
+                ? 'bg-[#092D64] text-white shadow-xs'
+                : 'text-[#092D64] hover:bg-[#EEF3FA]'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{s.templates}</span>
             {openPopover === 'templates' ? (
               <ChevronUp className="w-3 h-3" />
             ) : (
@@ -1267,10 +1267,10 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
               onClick={() => togglePopover('font')}
               aria-label={locale === 'fr' ? 'Typographie' : 'Typography'}
               aria-expanded={openPopover === 'font'}
-              className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-xl inline-flex items-center gap-1 text-xs font-bold transition-all whitespace-nowrap ${
                 openPopover === 'font'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'text-zinc-700 hover:bg-zinc-100 border border-transparent'
+                  ? 'bg-[#092D64] text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#092D64]'
               }`}
             >
               <span>Aa</span>
@@ -1286,10 +1286,10 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
               onClick={() => togglePopover('spacing')}
               aria-label={locale === 'fr' ? 'Espacement' : 'Spacing'}
               aria-expanded={openPopover === 'spacing'}
-              className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-xl inline-flex items-center gap-1 text-xs font-bold transition-all whitespace-nowrap ${
                 openPopover === 'spacing'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'text-zinc-700 hover:bg-zinc-100 border border-transparent'
+                  ? 'bg-[#092D64] text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#092D64]'
               }`}
             >
               <AlignJustify className="w-3.5 h-3.5" />
@@ -1305,10 +1305,10 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
               onClick={() => togglePopover('layout')}
               aria-label={locale === 'fr' ? 'Disposition et arrière-plan' : 'Layout and background'}
               aria-expanded={openPopover === 'layout'}
-              className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-xl inline-flex items-center gap-1 text-xs font-bold transition-all whitespace-nowrap ${
                 openPopover === 'layout'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'text-zinc-700 hover:bg-zinc-100 border border-transparent'
+                  ? 'bg-[#092D64] text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#092D64]'
               }`}
             >
               <Columns2 className="w-3.5 h-3.5" />
@@ -1324,10 +1324,10 @@ export const PreviewDesk: React.FC<PreviewDeskProps> = ({
               onClick={() => togglePopover('color')}
               aria-label={locale === 'fr' ? 'Couleur d’accentuation' : 'Accent color'}
               aria-expanded={openPopover === 'color'}
-              className={`h-8 px-2.5 rounded-md inline-flex items-center gap-1 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`h-8 px-2.5 rounded-xl inline-flex items-center gap-1 text-xs font-bold transition-all whitespace-nowrap ${
                 openPopover === 'color'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                  : 'text-zinc-700 hover:bg-zinc-100 border border-transparent'
+                  ? 'bg-[#092D64] text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-[#EEF3FA] hover:text-[#092D64]'
               }`}
             >
               <PaintBucket className="w-3.5 h-3.5" />

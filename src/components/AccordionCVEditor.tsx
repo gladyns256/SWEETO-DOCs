@@ -1,11 +1,19 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
+  BookOpen,
+  Briefcase,
   Camera,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  FileText,
   FileUp,
+  Globe,
+  GraduationCap,
   GripVertical,
+  Heart,
   Layers,
   Loader2,
   MoreVertical,
@@ -13,8 +21,11 @@ import {
   Plus,
   QrCode,
   Sparkles,
+  Star,
   Target,
   Trash2,
+  User,
+  Wrench,
   X,
 } from 'lucide-react';
 import { STRINGS } from '../data/i18n';
@@ -363,17 +374,47 @@ interface AccordionCVEditorProps {
 }
 
 const SOFT_INPUT =
-  'w-full bg-[#F5F8FF] border border-blue-100/80 rounded-md px-3 py-2 text-sm text-[#0F244D] placeholder:text-slate-400 hover:bg-[#EDF3FF] focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 transition-colors';
+  'w-full bg-[#F8FAFF] border border-slate-200/90 rounded-xl px-3.5 py-2.5 text-sm text-[#092D64] placeholder:text-slate-400 hover:border-blue-300 focus:bg-white focus:border-[#2463EB] focus:outline-none focus:ring-4 focus:ring-[#2463EB]/10 transition-all';
 
-const FIELD_LABEL = 'block text-xs font-medium text-slate-600 mb-1.5';
+const FIELD_LABEL = 'block text-[11.5px] font-bold text-[#1E3A5F] mb-1.5 tracking-tight';
 
 const ADD_ENTRY_BTN =
-  'inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-blue-200 rounded-md text-xs font-semibold text-[#1E3A8A] hover:border-blue-400 hover:bg-blue-50/70 transition-colors';
+  'inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-dashed border-blue-300 rounded-xl text-xs font-bold text-[#092D64] hover:border-[#2463EB] hover:bg-blue-50/70 hover:text-[#2463EB] transition-all';
 
 const CHIP_ADD_BTN =
-  'inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#F8FAFF] border border-blue-200/80 rounded-md text-xs font-medium text-[#1E3A8A] hover:border-blue-500 hover:text-blue-700 hover:bg-blue-50 transition-colors whitespace-nowrap';
+  'inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200/90 rounded-full text-xs font-semibold text-[#14233B] hover:border-[#2463EB] hover:text-[#2463EB] hover:bg-blue-50/70 shadow-2xs transition-all whitespace-nowrap';
 
-const SUGGESTION_HINT = 'text-[11px] font-medium text-slate-500 mb-2';
+const SUGGESTION_HINT = 'text-[11px] font-semibold text-slate-500 mb-2';
+
+function getSectionIcon(key: 'personal' | CVSectionKey): React.ComponentType<{ className?: string }> {
+  switch (key) {
+    case 'personal':
+      return User;
+    case 'summary':
+      return FileText;
+    case 'experience':
+    case 'internships':
+      return Briefcase;
+    case 'education':
+    case 'courses':
+      return GraduationCap;
+    case 'skills':
+      return Wrench;
+    case 'languages':
+      return Globe;
+    case 'certifications':
+    case 'achievements':
+      return Award;
+    case 'interests':
+      return Heart;
+    case 'qualities':
+      return Star;
+    case 'extracurricular':
+      return BookOpen;
+    default:
+      return Layers;
+  }
+}
 
 export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
   doc,
@@ -2097,10 +2138,33 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
     (k) => !doc.activeSections.includes(k)
   );
 
+  // Live CV completeness meter for motivating, executive editor UX
+  const cvReadiness = useMemo(() => {
+    const checks = [
+      Boolean(doc.personal.firstName.trim() || doc.personal.lastName.trim()),
+      Boolean(doc.personal.role.trim()),
+      Boolean(doc.personal.email.trim() || doc.personal.phone.trim()),
+      Boolean(doc.summary.trim().length > 20),
+      doc.experience.some((e) => e.role.trim() || e.company.trim()),
+      doc.education.some((e) => e.degree.trim() || e.institution.trim()),
+      doc.skills.some((sk) => sk.name.trim()),
+      doc.languages.some((lg) => lg.name.trim()) || Boolean(doc.personal.photoUrl),
+    ];
+    const filled = checks.filter(Boolean).length;
+    const pct = Math.round((filled / checks.length) * 100);
+    return { filled, total: checks.length, pct };
+  }, [doc]);
+
+  const personalHasData = Boolean(
+    doc.personal.firstName.trim() || doc.personal.lastName.trim() || doc.personal.email.trim()
+  );
+
   return (
-    <div ref={scrollContainerRef} className="bg-white h-full overflow-y-auto [overflow-anchor:none]">
-      <div className="max-w-[680px] mx-auto px-5 sm:px-8 pt-5 pb-24">
-        {/* Top Three-Column Import & Template Extraction Action Box */}
+    <div
+      ref={scrollContainerRef}
+      className="bg-[#F5F7FB] h-full overflow-y-auto [overflow-anchor:none]"
+    >
+      <div className="max-w-[700px] mx-auto px-3.5 sm:px-6 pt-4 sm:pt-5 pb-24 space-y-4">
         <input
           id="editor-cv-file-upload"
           type="file"
@@ -2114,56 +2178,49 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
           className="sr-only"
         />
 
-        <div className="grid grid-cols-3 border border-zinc-200 rounded-md divide-x divide-zinc-200 bg-white overflow-hidden">
-          <label
-            htmlFor="editor-cv-file-upload"
-            className={`flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer ${
-              importingDocument ? 'opacity-50 pointer-events-none' : ''
-            }`}
-          >
-            {importingDocument ? (
-              <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
-            ) : (
-              <FileUp className="w-4 h-4 text-zinc-700" />
-            )}
-            <span className="font-medium text-center leading-tight">
-              {importingDocument
-                ? locale === 'fr'
-                  ? 'Lecture du CV...'
-                  : 'Reading CV...'
-                : s.importExistingCv}
-            </span>
-          </label>
-          <button
-            type="button"
-            onClick={onOpenTemplateExtractor}
-            className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-colors"
-          >
-            <Layers className="w-4 h-4 text-blue-600" />
-            <span className="font-medium text-center leading-tight">{s.extractTemplate}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenLinkedinModal}
-            className="flex flex-col items-center justify-center gap-1.5 py-3.5 px-2 text-xs text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition-colors"
-          >
-            <span className="font-bold text-[15px] leading-none text-zinc-800 tracking-tighter">
-              in
-            </span>
-            <span className="font-medium text-center leading-tight">{s.importLinkedin}</span>
-          </button>
-        </div>
+        {/* Executive CV Studio Hero Card: Live Readiness Meter + AI & Import Actions */}
+        <div className="rounded-2xl bg-gradient-to-br from-[#092D64] via-[#0E397E] to-[#1D4ED8] text-white p-4 sm:p-5 shadow-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-sky-200">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{locale === 'fr' ? 'Studio CV · Édition en direct' : 'CV Studio · Live Editor'}</span>
+              </div>
+              <h2 className="font-serif text-base sm:text-lg font-extrabold tracking-tight truncate">
+                {[doc.personal.firstName, doc.personal.lastName].filter(Boolean).join(' ') ||
+                  (locale === 'fr' ? 'Construisez un CV qui se démarque' : 'Craft a standout CV')}
+              </h2>
+            </div>
 
-        {(onOpenAIDraft || onOpenAIReview) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {/* Readiness Progress Pill */}
+            <div className="bg-white/12 border border-white/20 rounded-xl px-3 py-1.5 min-w-[140px]">
+              <div className="flex items-center justify-between gap-2 text-[10.5px] font-bold">
+                <span className="text-blue-100">
+                  {locale === 'fr' ? 'Score profil' : 'CV strength'}
+                </span>
+                <span className="font-mono font-extrabold text-emerald-300">
+                  {cvReadiness.pct}%
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 rounded-full bg-white/20 overflow-hidden">
+                <div
+                  style={{ width: `${Math.max(8, cvReadiness.pct)}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-400 transition-all duration-300"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Primary AI & Import Action Strip */}
+          <div className="flex flex-wrap items-center gap-2">
             {onOpenAIDraft && (
               <button
                 type="button"
                 onClick={onOpenAIDraft}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                className="h-8 px-3.5 rounded-full bg-white hover:bg-blue-50 text-[#092D64] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs transition-colors"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{locale === 'fr' ? 'Rédiger d’une note' : 'Write from a note'}</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#2463EB]" />
+                <span>{locale === 'fr' ? 'Rédiger avec l’IA' : 'Write with AI'}</span>
               </button>
             )}
             {onOpenAIReview && (
@@ -2171,38 +2228,152 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAIReview('review')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F5F8FF] border border-blue-200 hover:bg-blue-50 text-[#0F244D] text-xs font-medium transition-colors"
+                  className="h-8 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <ClipboardCheck className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{locale === 'fr' ? 'Vérifier mon CV' : 'Check my CV'}</span>
+                  <ClipboardCheck className="w-3.5 h-3.5 text-sky-200" />
+                  <span>{locale === 'fr' ? 'Audit ATS' : 'ATS Check'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAIReview('tailor')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#F5F8FF] border border-blue-200 hover:bg-blue-50 text-[#0F244D] text-xs font-medium transition-colors"
+                  className="h-8 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                 >
-                  <Target className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{locale === 'fr' ? 'Adapter à une offre' : 'Tailor to job'}</span>
+                  <Target className="w-3.5 h-3.5 text-sky-200" />
+                  <span>{locale === 'fr' ? 'Adapter offre' : 'Tailor to job'}</span>
                 </button>
               </>
             )}
-          </div>
-        )}
 
-        {/* Section 1: Personal Information Accordion */}
+            <div className="w-full pt-2 mt-0.5 border-t border-white/15 grid grid-cols-3 gap-2">
+              <label
+                htmlFor="editor-cv-file-upload"
+                className={`h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  importingDocument ? 'opacity-50 pointer-events-none' : ''
+                }`}
+              >
+                {importingDocument ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-200 shrink-0" />
+                ) : (
+                  <FileUp className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                )}
+                <span className="truncate">
+                  {importingDocument
+                    ? locale === 'fr'
+                      ? 'Lecture...'
+                      : 'Reading...'
+                    : s.importExistingCv}
+                </span>
+              </label>
+              <button
+                type="button"
+                onClick={onOpenTemplateExtractor}
+                className="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Layers className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                <span className="truncate">{s.extractTemplate}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLinkedinModal}
+                className="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span className="font-extrabold text-xs text-sky-200 leading-none shrink-0">in</span>
+                <span className="truncate">{s.importLinkedin}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Quick-Jump Section Pills */}
+        <div className="sticky top-0 z-10 -mx-3.5 sm:-mx-6 px-3.5 sm:px-6 py-2 bg-[#F5F7FB]/95 backdrop-blur-md border-b border-slate-200/70">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => onExpandSection('personal')}
+              className={`h-8 px-3 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
+                personalExpanded
+                  ? 'bg-[#092D64] text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-[#14233B] hover:border-[#2463EB]'
+              }`}
+            >
+              <User className={`w-3.5 h-3.5 ${personalExpanded ? 'text-sky-300' : 'text-[#2463EB]'}`} />
+              <span>{s.personalInfo}</span>
+              {personalHasData && (
+                <CheckCircle2
+                  className={`w-3 h-3 ${personalExpanded ? 'text-emerald-300' : 'text-emerald-500'}`}
+                />
+              )}
+            </button>
+            {doc.activeSections.map((sectionKey) => {
+              const active = expandedSection === sectionKey;
+              const count = getSectionCount(sectionKey);
+              const Icon = getSectionIcon(sectionKey);
+              return (
+                <button
+                  key={sectionKey}
+                  type="button"
+                  onClick={() => onExpandSection(sectionKey)}
+                  className={`h-8 px-3 rounded-full text-[11.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
+                    active
+                      ? 'bg-[#092D64] text-white shadow-xs'
+                      : 'bg-white border border-slate-200 text-[#14233B] hover:border-[#2463EB]'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-sky-300' : 'text-[#2463EB]'}`} />
+                  <span>{getDefaultSectionLabel(sectionKey, locale, doc)}</span>
+                  {count > 0 && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                        active ? 'bg-white/20 text-white' : 'bg-blue-50 text-[#2463EB]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section 1: Personal Information Elevated Card */}
         <section
           ref={(el) => {
             sectionRefs.current['personal'] = el;
           }}
-          className="mt-6 pb-6 border-b border-zinc-200"
+          className={`rounded-2xl bg-white border transition-all p-4 sm:p-5 ${
+            personalExpanded
+              ? 'border-[#2463EB]/60 shadow-md ring-2 ring-[#2463EB]/10'
+              : 'border-slate-200/90 shadow-xs hover:border-blue-300'
+          }`}
         >
           <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => onExpandSection(personalExpanded ? null : 'personal')}
-              className="text-left text-[15px] font-semibold text-zinc-900 hover:text-blue-700 transition-colors"
+              className="flex items-center gap-3 text-left min-w-0 flex-1 group"
             >
-              {s.personalInfo}
+              <span
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                  personalExpanded
+                    ? 'bg-[#092D64] text-white'
+                    : 'bg-[#EEF3FA] text-[#2463EB] group-hover:bg-[#2463EB] group-hover:text-white'
+                }`}
+              >
+                <User className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[15px] font-extrabold text-[#092D64] group-hover:text-[#2463EB] transition-colors truncate">
+                  {s.personalInfo}
+                </div>
+                {!personalExpanded && (
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {[doc.personal.firstName, doc.personal.lastName, doc.personal.role]
+                      .filter(Boolean)
+                      .join(' · ') || (locale === 'fr' ? 'Nom, photo, coordonnées' : 'Name, photo, contact details')}
+                  </div>
+                )}
+              </div>
             </button>
             <div className="flex items-center gap-1.5 relative">
               <button
@@ -2211,7 +2382,7 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                   setOpenMenuKey(openMenuKey === 'personal' ? null : 'personal')
                 }
                 aria-label={locale === 'fr' ? 'Options des informations personnelles' : 'Personal information options'}
-                className="w-7 h-7 flex items-center justify-center rounded border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:text-[#092D64] hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
               >
                 <MoreVertical className="w-3.5 h-3.5" />
               </button>
@@ -2227,12 +2398,16 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                     ? 'Déplier la rubrique'
                     : 'Expand section'
                 }
-                className="w-7 h-7 flex items-center justify-center rounded border border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:border-zinc-300 transition-colors"
+                className={`w-8 h-8 flex items-center justify-center rounded-xl border transition-colors ${
+                  personalExpanded
+                    ? 'border-[#2463EB]/30 bg-blue-50 text-[#2463EB]'
+                    : 'border-slate-200 text-slate-600 hover:text-[#092D64] hover:border-blue-300'
+                }`}
               >
                 {personalExpanded ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
+                  <ChevronUp className="w-4 h-4" />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <ChevronDown className="w-4 h-4" />
                 )}
               </button>
 
@@ -2307,7 +2482,7 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                     onChange={handlePhotoUpload}
                     className="sr-only"
                   />
-                  <div className="relative w-[112px] h-[112px] rounded-md bg-[#F3F3F5] border border-transparent hover:border-zinc-300 overflow-hidden group transition-colors">
+                  <div className="relative w-[114px] h-[114px] rounded-2xl bg-[#F8FAFF] border-2 border-dashed border-blue-200 hover:border-[#2463EB] overflow-hidden group shadow-xs transition-all">
                     {doc.personal.photoUrl ? (
                       <>
                         <img
@@ -2929,13 +3104,14 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
           )}
         </section>
 
-        {/* Draggable Collapsible Core & Added Sections List */}
-        <div className="divide-y divide-zinc-200 border-b border-zinc-200">
+        {/* Draggable Collapsible Core & Added Section Cards */}
+        <div className="space-y-3">
           {doc.activeSections.map((sectionKey, index) => {
             const isExpanded = expandedSection === sectionKey;
             const label = getDefaultSectionLabel(sectionKey, locale, doc);
             const count = getSectionCount(sectionKey);
             const isDragTarget = dragOverKey === sectionKey && draggedKey !== sectionKey;
+            const SectionIcon = getSectionIcon(sectionKey);
 
             return (
               <section
@@ -2958,17 +3134,31 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                   setDraggedKey(null);
                   setDragOverKey(null);
                 }}
-                className={`py-4 transition-colors ${
-                  isDragTarget ? 'bg-blue-50/50' : ''
+                className={`rounded-2xl bg-white border p-4 sm:p-5 transition-all ${
+                  isDragTarget
+                    ? 'border-[#2463EB] bg-blue-50/40 ring-2 ring-[#2463EB]/25'
+                    : isExpanded
+                    ? 'border-[#2463EB]/60 shadow-md ring-2 ring-[#2463EB]/10'
+                    : 'border-slate-200/90 shadow-xs hover:border-blue-300'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <span
-                      className="text-zinc-300 hover:text-zinc-500 cursor-grab active:cursor-grabbing shrink-0"
+                      className="text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0"
                       title={locale === 'fr' ? 'Glisser pour réorganiser' : 'Drag to reorder'}
                     >
                       <GripVertical className="w-4 h-4" />
+                    </span>
+
+                    <span
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        isExpanded
+                          ? 'bg-[#092D64] text-white'
+                          : 'bg-[#EEF3FA] text-[#2463EB]'
+                      }`}
+                    >
+                      <SectionIcon className="w-4 h-4" />
                     </span>
 
                     {renamingKey === sectionKey ? (
@@ -2996,22 +3186,26 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === 'Escape') setRenamingKey(null);
                         }}
-                        className="bg-[#F3F3F5] border border-blue-600 rounded px-2 py-1 text-sm font-medium text-zinc-900 focus:outline-none max-w-xs w-full"
+                        className="bg-[#F8FAFF] border border-[#2463EB] rounded-lg px-2.5 py-1 text-sm font-bold text-[#092D64] focus:outline-none max-w-xs w-full"
                       />
                     ) : (
                       <button
                         type="button"
                         onClick={() => onExpandSection(isExpanded ? null : sectionKey)}
-                        className={`text-left text-[15px] transition-colors truncate flex items-baseline gap-2 ${
-                          isExpanded
-                            ? 'font-semibold text-zinc-900'
-                            : 'font-medium text-zinc-500 hover:text-zinc-900'
-                        }`}
+                        className="text-left min-w-0 flex-1 flex items-center gap-2 group"
                       >
-                        <span className="truncate">{label}</span>
-                        {count > 0 && !isExpanded && (
-                          <span className="text-xs font-mono tabular-nums text-zinc-400">
-                            · {count}
+                        <span
+                          className={`text-[15px] truncate transition-colors ${
+                            isExpanded
+                              ? 'font-extrabold text-[#092D64]'
+                              : 'font-bold text-[#14233B] group-hover:text-[#2463EB]'
+                          }`}
+                        >
+                          {label}
+                        </span>
+                        {count > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#2463EB] text-[10.5px] font-mono font-bold tabular-nums shrink-0">
+                            {count}
                           </span>
                         )}
                       </button>
@@ -3026,7 +3220,7 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                           setOpenMenuKey(openMenuKey === sectionKey ? null : sectionKey)
                         }
                         aria-label={locale === 'fr' ? 'Options de la rubrique' : 'Section options'}
-                        className="w-7 h-7 flex items-center justify-center rounded border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition-colors"
+                        className="w-8 h-8 flex items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:text-[#092D64] hover:border-blue-300 hover:bg-blue-50/50 transition-colors"
                       >
                         <MoreVertical className="w-3.5 h-3.5" />
                       </button>
@@ -3036,12 +3230,16 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                       type="button"
                       onClick={() => onExpandSection(isExpanded ? null : sectionKey)}
                       aria-label={isExpanded ? 'Collapse section' : `Expand ${label}`}
-                      className="w-7 h-7 flex items-center justify-center rounded border border-zinc-200 text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 transition-colors"
+                      className={`w-8 h-8 flex items-center justify-center rounded-xl border transition-colors ${
+                        isExpanded
+                          ? 'border-[#2463EB]/30 bg-blue-50 text-[#2463EB]'
+                          : 'border-slate-200 text-slate-500 hover:text-[#092D64] hover:border-blue-300'
+                      }`}
                     >
                       {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
+                        <ChevronUp className="w-4 h-4" />
                       ) : (
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-4 h-4" />
                       )}
                     </button>
 
@@ -3092,7 +3290,7 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
                 </div>
 
                 {isExpanded && (
-                  <div className="mt-3 pl-6">
+                  <div className="mt-4 pt-4 border-t border-slate-100">
                     <SectionExplainer
                       sectionKey={sectionKey}
                       sectionLabel={label}
@@ -3176,28 +3374,37 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
           })}
         </div>
 
-        {/* Addable Extra Sections Tray */}
-        <div className="mt-6 flex flex-wrap gap-2">
-          {remainingOptionalSections.map((secKey) => (
+        {/* Addable Extra Sections Tray Card */}
+        <div className="rounded-2xl bg-white/80 border border-dashed border-slate-300 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#092D64]">
+              {locale === 'fr' ? 'Ajouter une rubrique' : 'Add more sections'}
+            </span>
+            <span className="text-[11px] text-slate-500">
+              {locale === 'fr' ? 'Optionnel · 1 clic' : 'Optional · 1 tap'}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {remainingOptionalSections.map((secKey) => (
+              <button
+                key={secKey}
+                type="button"
+                onClick={() => addOptionalSection(secKey)}
+                className={CHIP_ADD_BTN}
+              >
+                <Plus className="w-3 h-3 text-[#2463EB]" />
+                <span>{s.optionalSections[secKey]}</span>
+              </button>
+            ))}
             <button
-              key={secKey}
               type="button"
-              onClick={() => addOptionalSection(secKey)}
-              className={CHIP_ADD_BTN}
+              onClick={addCustomSection}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#EEF3FA] border border-blue-200 rounded-full text-xs font-bold text-[#092D64] hover:bg-[#092D64] hover:text-white transition-all whitespace-nowrap"
             >
-              <Plus className="w-3 h-3 text-zinc-500" />
-              <span>{s.optionalSections[secKey]}</span>
+              <Plus className="w-3 h-3" />
+              <span>{s.customSection}</span>
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={addCustomSection}
-            className={CHIP_ADD_BTN}
-          >
-            <Plus className="w-3 h-3 text-zinc-500" />
-            <span>{s.customSection}</span>
-            <ChevronDown className="w-3 h-3 text-zinc-400" />
-          </button>
+          </div>
         </div>
 
         {/* Native Datalists for Instant City & Language Selection */}

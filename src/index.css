@@ -97,10 +97,10 @@ html.dark {
   min-height: 1056px;
 }
 
-/* Subtle architectural drafting mat for the preview desk */
+/* Subtle architectural studio drafting mat for the live preview desk */
 .preview-drafting-mat {
-  background-color: #efeee9;
-  background-image: radial-gradient(rgba(24, 24, 27, 0.065) 1px, transparent 1px);
+  background-color: #e8eef8;
+  background-image: radial-gradient(rgba(9, 45, 100, 0.08) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
