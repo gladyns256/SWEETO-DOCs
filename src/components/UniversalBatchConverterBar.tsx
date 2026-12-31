@@ -38,8 +38,10 @@ export interface UniversalBatchConverterBarProps {
   locale: UILocale;
   fromFormat: ConvertFormat;
   toFormat: ConvertFormat;
+  externalFiles?: File[];
+  onExternalFilesConsumed?: () => void;
   onChangePair: (from: ConvertFormat, to: ConvertFormat) => void;
-  onInspectExactItem?: (file: File, pages: ExactLayoutPage[]) => void;
+  onInspectExactItem?: (file: File, pages: ExactLayoutPage[], openFullScreen?: boolean) => void;
   onNotify?: (message: string, tone?: 'neutral' | 'error') => void;
 }
 
@@ -53,12 +55,15 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
   locale,
   fromFormat,
   toFormat,
+  externalFiles,
+  onExternalFilesConsumed,
   onChangePair,
   onInspectExactItem,
   onNotify,
 }) => {
   const isFr = locale === 'fr';
   const [queue, setQueue] = useState<BatchQueueItem[]>([]);
+  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   const [sourceMenuSlot, setSourceMenuSlot] = useState<'top' | 'footer' | null>(null);
   const [urlBarOpen, setUrlBarOpen] = useState(false);
   const [urlInput, setUrlInput] = useState('');
@@ -86,13 +91,40 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [sourceMenuSlot]);
 
+  useEffect(() => {
+    if (externalFiles && externalFiles.length > 0) {
+      enqueueFiles(externalFiles, true);
+      onExternalFilesConsumed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalFiles]);
+
   const allowedTargets = getAllowedTargetsForFormat(fromFormat);
+
+  const MAX_BATCH_FILES = 10;
 
   const enqueueFiles = (files: File[], autoConvert = false) => {
     if (files.length === 0) return;
     setLocalError(null);
+    const availableSlots = Math.max(0, MAX_BATCH_FILES - queue.length);
+    if (availableSlots === 0) {
+      setLocalError(
+        isFr
+          ? `Limite de ${MAX_BATCH_FILES} fichiers par lot atteinte. Videz la liste pour en ajouter d’autres.`
+          : `Batch limit of ${MAX_BATCH_FILES} files reached. Clear finished items to add more.`
+      );
+      return;
+    }
+    const slice = files.slice(0, availableSlots);
+    if (files.length > availableSlots) {
+      setLocalError(
+        isFr
+          ? `Jusqu’à ${MAX_BATCH_FILES} fichiers à la fois (${slice.length} ajoutés sur ${files.length}).`
+          : `Up to ${MAX_BATCH_FILES} files per batch (added ${slice.length} of ${files.length}).`
+      );
+    }
     const created: BatchQueueItem[] = [];
-    for (const file of files) {
+    for (const file of slice) {
       if (file.size > 10 * 1024 * 1024) {
         setLocalError(
           isFr
@@ -124,11 +156,14 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
   const runItemsConversion = async (itemsToRun: BatchQueueItem[]) => {
     if (itemsToRun.length === 0) return;
     setRunningBatch(true);
+    setBatchProgress({ current: 0, total: itemsToRun.length });
     setLocalError(null);
 
     let lastExact: { file: File; pages: ExactLayoutPage[] } | null = null;
 
-    for (const item of itemsToRun) {
+    for (let idx = 0; idx < itemsToRun.length; idx++) {
+      const item = itemsToRun[idx];
+      setBatchProgress({ current: idx + 1, total: itemsToRun.length });
       setQueue((prev) =>
         prev.map((q) =>
           q.id === item.id
@@ -185,8 +220,9 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
     }
 
     setRunningBatch(false);
+    setBatchProgress(null);
     if (lastExact && onInspectExactItem) {
-      onInspectExactItem(lastExact.file, lastExact.pages);
+      onInspectExactItem(lastExact.file, lastExact.pages, false);
     }
   };
 
@@ -437,8 +473,8 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
 
           <span className="hidden xl:inline text-xs text-blue-100/80 pl-1">
             {isFr
-              ? 'Conversion par lot · Appareil, Lien URL ou Bibliothèque'
-              : 'Batch convert multiple files · Device, URL, or Library'}
+              ? 'Jusqu’à 10 fichiers à la fois · Appareil, Lien URL ou Bibliothèque'
+              : 'Convert up to 10 files at once · Device, URL, or Library'}
           </span>
         </div>
 
@@ -527,6 +563,22 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {batchProgress && runningBatch && (
+        <div className="px-4 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-[#092D64] flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="w-4 h-4 text-[#2463EB] animate-spin" />
+            <span>
+              {isFr
+                ? `Conversion du lot : fichier ${batchProgress.current} sur ${batchProgress.total}...`
+                : `Batch converting: file ${batchProgress.current} of ${batchProgress.total}...`}
+            </span>
+          </span>
+          <span className="font-mono text-[#2463EB]">
+            {Math.round((batchProgress.current / Math.max(1, batchProgress.total)) * 100)}%
+          </span>
         </div>
       )}
 
@@ -635,11 +687,11 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
                     {item.status === 'finished' && item.exactPages && onInspectExactItem && (
                       <button
                         type="button"
-                        onClick={() => onInspectExactItem(item.file, item.exactPages!)}
+                        onClick={() => onInspectExactItem(item.file, item.exactPages!, true)}
                         className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#092D64] text-[11px] font-bold inline-flex items-center gap-1"
                       >
                         <Eye className="w-3.5 h-3.5 text-blue-600" />
-                        <span>{isFr ? 'Aperçu / Éditer' : 'Preview / Edit'}</span>
+                        <span>{isFr ? 'Plein écran / Éditer' : 'Full Screen / Edit'}</span>
                       </button>
                     )}
 

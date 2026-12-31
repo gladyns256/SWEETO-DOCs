@@ -13,6 +13,9 @@ import {
   FileText,
   ImagePlus,
   Loader2,
+  Maximize2,
+  Minus,
+  Plus,
   RefreshCw,
   Scissors,
   Shrink,
@@ -155,6 +158,10 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   const [exactPageIdx, setExactPageIdx] = useState(0);
   const [showExactOutlines, setShowExactOutlines] = useState(false);
   const [editingBoxId, setEditingBoxId] = useState<string | null>(null);
+  const [exactFullScreen, setExactFullScreen] = useState(false);
+  const [exactFullZoom, setExactFullZoom] = useState(115);
+  const [peekOriginalInFull, setPeekOriginalInFull] = useState(false);
+  const [pendingBatchFiles, setPendingBatchFiles] = useState<File[]>([]);
   const [wordExportMode, setWordExportMode] = useState<'exact-editable' | 'structured'>(
     'exact-editable'
   );
@@ -216,13 +223,21 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!lightbox) return;
+    if (!lightbox && !exactFullScreen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'Escape') {
+        if (editingBoxId) {
+          setEditingBoxId(null);
+        } else if (exactFullScreen) {
+          setExactFullScreen(false);
+        } else if (lightbox) {
+          setLightbox(null);
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightbox]);
+  }, [lightbox, exactFullScreen, editingBoxId]);
 
   const resetMessages = () => {
     setError(null);
@@ -1152,7 +1167,9 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                 switchTool('image-to-word');
               }
             }}
-            onInspectExactItem={(file, pages) => {
+            externalFiles={pendingBatchFiles}
+            onExternalFilesConsumed={() => setPendingBatchFiles([])}
+            onInspectExactItem={(file, pages, openFullScreen) => {
               setWordFile(file);
               setExactPages(pages);
               setExactPageIdx(0);
@@ -1171,6 +1188,10 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                     ? 'pdf-to-word'
                     : 'image-to-word'
                 );
+              }
+              if (openFullScreen) {
+                setPeekOriginalInFull(false);
+                setExactFullScreen(true);
               }
             }}
             onNotify={onNotify}
@@ -1203,15 +1224,20 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
               <input
                 ref={inputRef}
                 type="file"
+                multiple
                 accept={
                   tool === 'pdf-to-word'
                     ? 'application/pdf,.pdf'
                     : 'image/jpeg,image/png,image/webp'
                 }
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
+                  const picked = Array.from(e.target.files || []);
                   e.target.value = '';
-                  if (f) void handleExtractToWord(f);
+                  if (picked.length === 1) {
+                    void handleExtractToWord(picked[0]);
+                  } else if (picked.length > 1) {
+                    setPendingBatchFiles(picked);
+                  }
                 }}
                 className="hidden"
               />
@@ -1246,14 +1272,18 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                   hint:
                     tool === 'pdf-to-word'
                       ? isFr
-                        ? 'PDF jusqu’à 10 Mo · Aperçu instantané côte à côte'
-                        : 'PDF up to 10 MB · Instant side-by-side preview'
+                        ? '1 à 10 fichiers PDF (max 10 Mo chacun) · Édition plein écran & export .zip'
+                        : '1 to 10 PDF files at once (max 10 MB each) · Full-screen editing & .zip export'
                       : isFr
-                      ? 'JPG, PNG, WebP jusqu’à 10 Mo · Reconnaissance IA fidèle'
-                      : 'JPG, PNG, WebP up to 10 MB · High-accuracy AI extraction',
+                      ? '1 à 10 images JPG, PNG, WebP · Reconnaissance OCR exacte'
+                      : '1 to 10 JPG, PNG, WebP files at once · High-accuracy exact OCR',
                   onClickButton: () => inputRef.current?.click(),
                   onDropFiles: (files) => {
-                    if (files[0]) void handleExtractToWord(files[0]);
+                    if (files.length === 1) {
+                      void handleExtractToWord(files[0]);
+                    } else if (files.length > 1) {
+                      setPendingBatchFiles(files);
+                    }
                   },
                 })
               ) : (
@@ -1399,26 +1429,39 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                         {(exactPages.length > 0 || extractedDoc || wordFile) && (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {wordExportMode === 'exact-editable' && activeExactPage && (
-                              <button
-                                type="button"
-                                onClick={() => setShowExactOutlines((v) => !v)}
-                                className={`h-8 px-2.5 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
-                                  showExactOutlines
-                                    ? 'border-blue-300 bg-blue-50 text-[#092D64]'
-                                    : 'border-slate-200 bg-white text-slate-600'
-                                }`}
-                              >
-                                <FileEdit className="w-3 h-3 text-blue-600" />
-                                <span>
-                                  {showExactOutlines
-                                    ? isFr
-                                      ? 'Cadres ON'
-                                      : 'Boxes ON'
-                                    : isFr
-                                    ? 'Cadres OFF'
-                                    : 'Boxes OFF'}
-                                </span>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPeekOriginalInFull(false);
+                                    setExactFullScreen(true);
+                                  }}
+                                  className="h-8 px-3 rounded-full border border-blue-300 bg-blue-50 hover:bg-blue-100 text-[#092D64] text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                                >
+                                  <Maximize2 className="w-3 h-3 text-blue-600" />
+                                  <span>{isFr ? 'Plein écran' : 'Full Screen'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowExactOutlines((v) => !v)}
+                                  className={`h-8 px-2.5 rounded-full border text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                                    showExactOutlines
+                                      ? 'border-blue-300 bg-blue-50 text-[#092D64]'
+                                      : 'border-slate-200 bg-white text-slate-600'
+                                  }`}
+                                >
+                                  <FileEdit className="w-3 h-3 text-blue-600" />
+                                  <span>
+                                    {showExactOutlines
+                                      ? isFr
+                                        ? 'Cadres ON'
+                                        : 'Boxes ON'
+                                      : isFr
+                                      ? 'Cadres OFF'
+                                      : 'Boxes OFF'}
+                                  </span>
+                                </button>
+                              </>
                             )}
                             {onOpenInEditor && wordFile && (
                               <button
@@ -1496,13 +1539,24 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                       {wordExportMode === 'exact-editable' ? (
                         activeExactPage ? (
                           <div className="flex flex-col items-center gap-3">
-                            {/* Interactive Exact-Coordinate Word Page Canvas */}
+                            {/* Interactive Exact-Coordinate Word Page Canvas (tap background to open Full Screen!) */}
                             <div
+                              onClick={() => {
+                                if (!editingBoxId) {
+                                  setPeekOriginalInFull(false);
+                                  setExactFullScreen(true);
+                                }
+                              }}
+                              title={
+                                isFr
+                                  ? 'Cliquez sur un texte pour l’éditer, ou cliquez sur la feuille pour ouvrir en plein écran'
+                                  : 'Click any text to edit inline, or tap the sheet to expand full screen'
+                              }
                               style={{
                                 aspectRatio: `${activeExactPage.pageWidthPt} / ${activeExactPage.pageHeightPt}`,
                                 containerType: 'inline-size',
                               }}
-                              className="relative w-full max-w-[660px] bg-white border border-slate-300 shadow-md overflow-hidden select-none"
+                              className="relative w-full max-w-[660px] bg-white border border-slate-300 hover:border-blue-400 shadow-md overflow-hidden select-none cursor-zoom-in transition-colors"
                             >
                               {/* Layer 1: Clean Graphics Background (Logos, Borders, Stamps, Signatures) */}
                               <img
@@ -3009,6 +3063,231 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Full-Screen Interactive Editable Converted Word Page */}
+      {exactFullScreen && exactPages[exactPageIdx] && (() => {
+        const pg = exactPages[exactPageIdx];
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={isFr ? 'Édition Word plein écran' : 'Full-Screen Editable Word Preview'}
+            className="fixed inset-0 z-[70] bg-[#071738] flex flex-col overflow-hidden"
+          >
+            {/* Sticky Full-Screen Top Toolbar */}
+            <div className="px-3 sm:px-5 py-2.5 bg-[#092D64] border-b border-white/15 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setExactFullScreen(false)}
+                  className="h-8 px-3 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{isFr ? 'Fermer' : 'Back'}</span>
+                </button>
+                <span className="text-xs sm:text-sm font-extrabold truncate max-w-[180px] sm:max-w-[300px]">
+                  {wordFile?.name || 'document.docx'}
+                </span>
+                {exactPages.length > 1 && (
+                  <div className="inline-flex items-center gap-1 bg-white/10 rounded-full px-2 py-0.5 text-[11px] font-mono">
+                    <button
+                      type="button"
+                      disabled={exactPageIdx <= 0}
+                      onClick={() => setExactPageIdx((i) => Math.max(0, i - 1))}
+                      className="disabled:opacity-40 hover:text-sky-300"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <span>
+                      {exactPageIdx + 1}/{exactPages.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={exactPageIdx >= exactPages.length - 1}
+                      onClick={() => setExactPageIdx((i) => Math.min(exactPages.length - 1, i + 1))}
+                      className="disabled:opacity-40 hover:text-sky-300"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                {/* Zoom Controls */}
+                <div className="inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-full px-1.5 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setExactFullZoom((z) => Math.max(70, z - 15))}
+                    className="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center"
+                    aria-label="Zoom out"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-[11px] font-mono font-bold px-1 min-w-[40px] text-center">
+                    {exactFullZoom}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setExactFullZoom((z) => Math.min(200, z + 15))}
+                    className="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center"
+                    aria-label="Zoom in"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Toggle Boxes */}
+                <button
+                  type="button"
+                  onClick={() => setShowExactOutlines((v) => !v)}
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                    showExactOutlines
+                      ? 'bg-sky-400 text-[#071738]'
+                      : 'bg-white/15 hover:bg-white/25 text-white'
+                  }`}
+                >
+                  <FileEdit className="w-3.5 h-3.5" />
+                  <span>{showExactOutlines ? (isFr ? 'Cadres ON' : 'Boxes ON') : isFr ? 'Cadres OFF' : 'Boxes OFF'}</span>
+                </button>
+
+                {/* Compare Original Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setPeekOriginalInFull((v) => !v)}
+                  className={`h-8 px-3 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                    peekOriginalInFull
+                      ? 'bg-amber-300 text-[#071738]'
+                      : 'bg-white/15 hover:bg-white/25 text-white'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{peekOriginalInFull ? (isFr ? 'Original' : 'Original') : isFr ? 'Comparer' : 'Compare'}</span>
+                </button>
+
+                {/* Direct Download .docx */}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleDownloadExtractedWord}
+                  className="h-8 px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{isFr ? 'Télécharger .docx' : 'Download .docx'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Full-Screen Scrollable Interactive Page Canvas */}
+            <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-8 flex flex-col items-center">
+              <div className="text-[11px] text-blue-200/90 mb-3 text-center">
+                {peekOriginalInFull
+                  ? isFr
+                    ? 'Aperçu du PDF original (cliquez sur « Original » pour revenir à l’édition)'
+                    : 'Viewing original PDF page (click "Original" to return to live editing)'
+                  : isFr
+                  ? 'Cliquez sur n’importe quel mot ou case pour modifier directement — puis cliquez sur « Télécharger .docx ».'
+                  : 'Tap any word or box directly on the full page to edit inline — then click "Download .docx".'}
+              </div>
+
+              <div
+                style={{
+                  width: `min(100%, ${Math.round((900 * exactFullZoom) / 100)}px)`,
+                  aspectRatio: `${pg.pageWidthPt} / ${pg.pageHeightPt}`,
+                  containerType: 'inline-size',
+                }}
+                className="relative bg-white shadow-2xl border border-slate-300 overflow-hidden shrink-0 select-none"
+              >
+                {peekOriginalInFull ? (
+                  <img
+                    src={pg.originalDataUrl}
+                    alt="Original PDF page"
+                    className="absolute inset-0 w-full h-full object-fill"
+                  />
+                ) : (
+                  <>
+                    <img
+                      src={pg.cleanBgDataUrl}
+                      alt="Full-screen Word graphics background"
+                      draggable={false}
+                      className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                    />
+                    {pg.boxes.map((box) => {
+                      const leftPct = (box.xPt / pg.pageWidthPt) * 100;
+                      const topPct = (box.yPt / pg.pageHeightPt) * 100;
+                      const widthPct = Math.min(
+                        100 - leftPct,
+                        ((box.widthPt + Math.max(8, box.fontSizePt)) / pg.pageWidthPt) * 100
+                      );
+                      const heightPct = ((box.heightPt + 2) / pg.pageHeightPt) * 100;
+                      const fontSizeCqw = (box.fontSizePt / pg.pageWidthPt) * 100;
+                      const isEditing = editingBoxId === box.id;
+
+                      return (
+                        <div
+                          key={box.id}
+                          style={{
+                            left: `${leftPct}%`,
+                            top: `${topPct}%`,
+                            width: `${Math.max(widthPct, 2.2)}%`,
+                            minHeight: `${Math.max(heightPct, 1.3)}%`,
+                            fontSize: `${fontSizeCqw.toFixed(3)}cqw`,
+                            lineHeight: 1.08,
+                            fontFamily: box.fontFamily,
+                            fontWeight: box.bold ? 700 : 400,
+                            fontStyle: box.italic ? 'italic' : 'normal',
+                            color: box.colorHex,
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingBoxId(box.id);
+                          }}
+                          className={`absolute z-10 cursor-text transition-colors ${
+                            isEditing
+                              ? 'z-30 bg-white/95 ring-2 ring-blue-600 rounded-[2px]'
+                              : showExactOutlines
+                              ? 'hover:bg-blue-500/15 hover:ring-1 hover:ring-blue-500/80 border border-dashed border-blue-400/55 rounded-[1px]'
+                              : 'hover:bg-blue-500/15 hover:ring-1 hover:ring-blue-500/70'
+                          }`}
+                        >
+                          {isEditing ? (
+                            <input
+                              type="text"
+                              autoFocus
+                              value={box.text}
+                              onChange={(e) =>
+                                handleUpdateExactBoxText(exactPageIdx, box.id, e.target.value)
+                              }
+                              onBlur={() => setEditingBoxId(null)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === 'Escape') {
+                                  setEditingBoxId(null);
+                                }
+                              }}
+                              style={{
+                                fontSize: 'inherit',
+                                fontFamily: 'inherit',
+                                fontWeight: 'inherit',
+                                fontStyle: 'inherit',
+                                color: 'inherit',
+                              }}
+                              className="w-full min-w-[28px] bg-transparent outline-none p-0 m-0 leading-none"
+                            />
+                          ) : (
+                            <span className="block whitespace-nowrap overflow-visible">
+                              {box.text}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Click-to-Zoom Lightbox Overlay */}
       {lightbox && (
