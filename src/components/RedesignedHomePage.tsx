@@ -399,7 +399,18 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                         {isFr ? 'Enregistré' : 'Saved'}
                       </span>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4 space-y-2.5 flex-1">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onLaunchStudio('word-editor')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onLaunchStudio('word-editor');
+                        }
+                      }}
+                      className="bg-white rounded-lg border border-slate-200 hover:border-[#2463EB] shadow-xs p-4 space-y-2.5 flex-1 cursor-pointer transition-colors"
+                    >
                       <div className="font-serif text-base font-extrabold text-[#092D64]">
                         {isFr ? 'Demande de Visa · Lettre Officielle' : 'Executive Business Proposal'}
                       </div>
@@ -446,7 +457,18 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                       </div>
                       <span className="text-[10px] font-mono font-bold text-slate-500">100% · Page 1/2</span>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4 space-y-3 flex-1">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onLaunchStudio('pdf-editor')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onLaunchStudio('pdf-editor');
+                        }
+                      }}
+                      className="bg-white rounded-lg border border-slate-200 hover:border-[#2463EB] shadow-xs p-4 space-y-3 flex-1 cursor-pointer transition-colors"
+                    >
                       <div className="text-xs font-bold text-[#092D64]">
                         {isFr ? 'Contrat_Location_Scan.pdf' : 'Signed_Contract_Scan.pdf'}
                       </div>
@@ -493,7 +515,18 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                         ATS 94/100
                       </span>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4 grid grid-cols-3 gap-3 flex-1">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onLaunchStudio('cv-builder')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onLaunchStudio('cv-builder');
+                        }
+                      }}
+                      className="bg-white rounded-lg border border-slate-200 hover:border-[#2463EB] shadow-xs p-4 grid grid-cols-3 gap-3 flex-1 cursor-pointer transition-colors"
+                    >
                       <div className="col-span-1 rounded bg-[#092D64] text-white p-2.5 space-y-1.5">
                         <div className="w-8 h-8 rounded-full bg-white/20" />
                         <div className="text-[10px] font-extrabold">Amina Diallo</div>
@@ -535,7 +568,18 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                         PAYÉ / PAID
                       </span>
                     </div>
-                    <div className="bg-white rounded-lg border border-slate-200 shadow-xs p-4 space-y-2.5 flex-1 text-xs">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onLaunchStudio('invoice-generator')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onLaunchStudio('invoice-generator');
+                        }
+                      }}
+                      className="bg-white rounded-lg border border-slate-200 hover:border-[#2463EB] shadow-xs p-4 space-y-2.5 flex-1 text-xs cursor-pointer transition-colors"
+                    >
                       <div className="flex justify-between border-b border-slate-100 pb-1.5">
                         <span className="font-semibold text-slate-600">Design & Web Studio</span>
                         <span className="font-mono font-bold">150 000 FCFA</span>
@@ -597,7 +641,16 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
             return (
               <div
                 key={st.slug}
-                className="group rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#2463EB] hover:shadow-lg transition-all p-6 flex flex-col justify-between gap-5"
+                role="button"
+                tabIndex={0}
+                onClick={st.action}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    st.action();
+                  }
+                }}
+                className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#2463EB] hover:shadow-lg active:scale-[0.99] transition-all p-6 flex flex-col justify-between gap-5 focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -608,7 +661,7 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                       {st.badge}
                     </span>
                   </div>
-                  <h3 className="text-base font-extrabold text-[#14233B] dark:text-white">
+                  <h3 className="text-base font-extrabold text-[#14233B] dark:text-white group-hover:text-[#2463EB] dark:group-hover:text-sky-400 transition-colors">
                     {st.title}
                   </h3>
                   <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-300 leading-relaxed">
@@ -619,15 +672,21 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => onNavigatePublic({ kind: 'feature-detail', slug: st.slug })}
-                    className="text-xs font-bold text-[#64748B] hover:text-[#2463EB]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigatePublic({ kind: 'feature-detail', slug: st.slug });
+                    }}
+                    className="text-xs font-bold text-[#64748B] hover:text-[#2463EB] py-1"
                   >
                     {isFr ? 'Détails' : 'Learn more'}
                   </button>
                   <button
                     type="button"
-                    onClick={st.action}
-                    className="h-8 px-3.5 rounded-lg bg-[#092D64] dark:bg-[#2463EB] hover:bg-[#2463EB] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      st.action();
+                    }}
+                    className="h-8 px-3.5 rounded-lg bg-[#092D64] dark:bg-[#2463EB] group-hover:bg-[#2463EB] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <span>{isFr ? 'Ouvrir' : 'Open'}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -704,7 +763,16 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
             {featuredTemplates.map((tpl) => (
               <div
                 key={tpl.slug}
-                className="rounded-xl bg-[#F5F7FB] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-[#2463EB] transition-colors"
+                role="button"
+                tabIndex={0}
+                onClick={() => onUseMarketplaceTemplate(tpl)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onUseMarketplaceTemplate(tpl);
+                  }
+                }}
+                className="group cursor-pointer rounded-xl bg-[#F5F7FB] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
               >
                 <div className="space-y-3">
                   <div className="h-32 rounded-lg bg-white border border-slate-200 p-3 flex flex-col justify-between">
@@ -727,7 +795,7 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-extrabold text-[#14233B] dark:text-white truncate">
+                      <h3 className="text-sm font-extrabold text-[#14233B] dark:text-white group-hover:text-[#2463EB] dark:group-hover:text-sky-400 truncate transition-colors">
                         {isFr ? tpl.titleFr : tpl.titleEn}
                       </h3>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase shrink-0">
@@ -742,17 +810,21 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      onNavigatePublic({ kind: 'template-detail', slug: tpl.slug })
-                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigatePublic({ kind: 'template-detail', slug: tpl.slug });
+                    }}
                     className="flex-1 h-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-[#2463EB]"
                   >
                     {isFr ? 'Aperçu' : 'Preview'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onUseMarketplaceTemplate(tpl)}
-                    className="flex-1 h-8 rounded-lg bg-[#092D64] dark:bg-[#2463EB] text-white text-xs font-bold"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUseMarketplaceTemplate(tpl);
+                    }}
+                    className="flex-1 h-8 rounded-lg bg-[#092D64] dark:bg-[#2463EB] group-hover:bg-[#2463EB] text-white text-xs font-bold transition-colors"
                   >
                     {isFr ? 'Utiliser' : 'Use'}
                   </button>
@@ -803,11 +875,22 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-7 space-y-3">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={onOpenDashboard}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenDashboard();
+              }
+            }}
+            className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#2463EB] hover:shadow-md transition-all p-6 sm:p-7 space-y-3"
+          >
             <span className="w-10 h-10 rounded-xl bg-[#EEF3FA] dark:bg-slate-800 text-[#2463EB] flex items-center justify-center">
               <User className="w-5 h-5" />
             </span>
-            <h3 className="text-lg font-extrabold text-[#092D64] dark:text-white">
+            <h3 className="text-lg font-extrabold text-[#092D64] dark:text-white group-hover:text-[#2463EB] dark:group-hover:text-sky-400 transition-colors">
               {isFr ? 'Pour particuliers, étudiants & candidats' : 'For individuals, students & job seekers'}
             </h3>
             <p className="text-sm text-[#64748B] dark:text-slate-300 leading-relaxed">
@@ -817,7 +900,18 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#092D64] text-white p-6 sm:p-7 space-y-3">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => onLaunchStudio('invoice-generator')}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onLaunchStudio('invoice-generator');
+              }
+            }}
+            className="group cursor-pointer rounded-xl bg-[#092D64] hover:bg-[#0F3C85] text-white p-6 sm:p-7 space-y-3 shadow-md transition-all"
+          >
             <span className="w-10 h-10 rounded-xl bg-white/15 text-sky-200 flex items-center justify-center">
               <Building2 className="w-5 h-5" />
             </span>

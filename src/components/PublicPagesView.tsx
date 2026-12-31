@@ -391,13 +391,22 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
               return (
                 <div
                   key={feat.slug}
-                  className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-5 hover:border-[#2463EB] hover:shadow-md transition-all"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onLaunchStudio(feat.slug)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onLaunchStudio(feat.slug);
+                    }
+                  }}
+                  className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-5 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
                 >
                   <div className="space-y-3">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#2463EB] dark:text-sky-400 flex items-center justify-center">
+                    <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#2463EB] dark:text-sky-400 group-hover:bg-[#092D64] group-hover:text-white flex items-center justify-center transition-colors">
                       <Icon className="w-5 h-5" />
                     </span>
-                    <h2 className="text-lg font-extrabold text-[#14233B] dark:text-white">
+                    <h2 className="text-lg font-extrabold text-[#14233B] dark:text-white group-hover:text-[#2463EB] dark:group-hover:text-sky-400 transition-colors">
                       {isFr ? feat.titleFr : feat.titleEn}
                     </h2>
                     <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-300 leading-relaxed">
@@ -417,18 +426,22 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
                   <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
                     <button
                       type="button"
-                      onClick={() =>
-                        onNavigatePublic({ kind: 'feature-detail', slug: feat.slug })
-                      }
-                      className="text-xs font-bold text-[#2463EB] hover:underline inline-flex items-center gap-1"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onNavigatePublic({ kind: 'feature-detail', slug: feat.slug });
+                      }}
+                      className="text-xs font-bold text-[#2463EB] hover:underline inline-flex items-center gap-1 py-1"
                     >
                       <span>{isFr ? 'En savoir plus' : 'Learn more'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onLaunchStudio(feat.slug)}
-                      className="h-8 px-3 rounded-lg bg-[#092D64] dark:bg-[#2463EB] hover:bg-[#2463EB] text-white text-xs font-bold"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onLaunchStudio(feat.slug);
+                      }}
+                      className="h-8 px-3 rounded-lg bg-[#092D64] dark:bg-[#2463EB] group-hover:bg-[#2463EB] text-white text-xs font-bold transition-colors"
                     >
                       {isFr ? 'Ouvrir' : 'Try now'}
                     </button>
