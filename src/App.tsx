@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ClipboardCheck,
@@ -17,18 +17,15 @@ import { AIDraftModal } from './components/AIDraftModal';
 import { AIReviewModal } from './components/AIReviewModal';
 import { AppSidebarDrawer } from './components/AppSidebarDrawer';
 import { AuthenticatedUser, AuthPage } from './components/AuthPage';
-import { CareerSuiteModal, CareerSuiteTabId } from './components/CareerSuiteModal';
+import type { CareerSuiteTabId } from './components/CareerSuiteModal';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { CountryResidenceModal } from './components/CountryResidenceModal';
 import { CoverLetterEditor } from './components/CoverLetterEditor';
 import { CoverLetterPreview } from './components/CoverLetterPreview';
 import { CVDocumentPreview } from './components/CVDocumentPreview';
-import { DocumentConverterModal, ConverterToolId } from './components/DocumentConverterModal';
-import { DocumentEditorModal, DocumentEditorSeed } from './components/DocumentEditorModal';
-import { InvoiceStudioModal } from './components/InvoiceStudioModal';
-import { SmartLetterStudioModal } from './components/SmartLetterStudioModal';
+import type { ConverterToolId } from './components/DocumentConverterModal';
+import type { DocumentEditorSeed } from './components/DocumentEditorModal';
 import { FreeCVToolsModal, FreeCVToolTab } from './components/FreeCVToolsModal';
-import { HeadshotProModal } from './components/HeadshotProModal';
 import { HomeLandingPage } from './components/HomeLandingPage';
 import { HelpGuideModal } from './components/HubUtilityModals';
 import { LegalInfoModal, LegalTabId } from './components/LegalInfoModal';
@@ -45,6 +42,30 @@ import {
   UnlockTemplatesModal,
 } from './components/TemplatesHubView';
 import { WorkspaceHub } from './components/WorkspaceHub';
+import { parseAppRoute, viewToPath } from './utils/urlRouting';
+
+const CareerSuiteModal = lazy(() =>
+  import('./components/CareerSuiteModal').then((m) => ({ default: m.CareerSuiteModal }))
+);
+const DocumentConverterModal = lazy(() =>
+  import('./components/DocumentConverterModal').then((m) => ({
+    default: m.DocumentConverterModal,
+  }))
+);
+const DocumentEditorModal = lazy(() =>
+  import('./components/DocumentEditorModal').then((m) => ({ default: m.DocumentEditorModal }))
+);
+const HeadshotProModal = lazy(() =>
+  import('./components/HeadshotProModal').then((m) => ({ default: m.HeadshotProModal }))
+);
+const InvoiceStudioModal = lazy(() =>
+  import('./components/InvoiceStudioModal').then((m) => ({ default: m.InvoiceStudioModal }))
+);
+const SmartLetterStudioModal = lazy(() =>
+  import('./components/SmartLetterStudioModal').then((m) => ({
+    default: m.SmartLetterStudioModal,
+  }))
+);
 import {
   detectDeviceLocale,
   isLocaleManuallySet,
@@ -388,15 +409,29 @@ export default function App() {
     return ids;
   }, [ownerTokensMap, localExtractedTemplates, currentUser.id]);
 
+  const initialRoute = useMemo(
+    () =>
+      parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/'),
+    []
+  );
+
   const [navState, setNavState] = useState<{
     current: StudioView;
     history: StudioView[];
-  }>({ current: 'landing', history: [] });
+  }>(() => ({ current: initialRoute.view, history: [] }));
   const view = navState.current;
 
   const navigateTo = useCallback((nextView: StudioView) => {
     setNavState((prev) => {
       if (prev.current === nextView) return prev;
+      try {
+        const nextPath = viewToPath(nextView);
+        if (window.location.pathname !== nextPath) {
+          window.history.pushState({ view: nextView }, '', nextPath);
+        }
+      } catch {
+        // Ignore history API restrictions
+      }
       return {
         current: nextView,
         history: [...prev.history.slice(-19), prev.current],
@@ -404,18 +439,38 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      const parsed = parseAppRoute(window.location.pathname);
+      setNavState((prev) =>
+        prev.current === parsed.view ? prev : { current: parsed.view, history: prev.history }
+      );
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleHeaderBack = useCallback(() => {
     setNavState((prev) => {
+      let target: StudioView = 'landing';
+      let nextHistory: StudioView[] = [];
       if (prev.history.length > 0) {
-        const previous = prev.history[prev.history.length - 1];
-        return {
-          current: previous,
-          history: prev.history.slice(0, -1),
-        };
+        target = prev.history[prev.history.length - 1];
+        nextHistory = prev.history.slice(0, -1);
+      } else if (prev.current === 'preview') {
+        target = 'editor';
+      } else if (prev.current === 'letter-preview') {
+        target = 'letter-editor';
       }
-      if (prev.current === 'preview') return { current: 'editor', history: [] };
-      if (prev.current === 'letter-preview') return { current: 'letter-editor', history: [] };
-      return { current: 'landing', history: [] };
+      try {
+        const nextPath = viewToPath(target);
+        if (window.location.pathname !== nextPath) {
+          window.history.pushState({ view: target }, '', nextPath);
+        }
+      } catch {
+        // Ignore history API restrictions
+      }
+      return { current: target, history: nextHistory };
     });
   }, []);
 
@@ -492,12 +547,22 @@ export default function App() {
   });
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [resignationModalOpen, setResignationModalOpen] = useState(false);
-  const [smartLetterStudioOpen, setSmartLetterStudioOpen] = useState(false);
-  const [invoiceStudioOpen, setInvoiceStudioOpen] = useState(false);
-  const [headshotModalOpen, setHeadshotModalOpen] = useState(false);
+  const [smartLetterStudioOpen, setSmartLetterStudioOpen] = useState(
+    () => initialRoute.studioModal === 'smart-letters'
+  );
+  const [invoiceStudioOpen, setInvoiceStudioOpen] = useState(
+    () => initialRoute.studioModal === 'invoices'
+  );
+  const [headshotModalOpen, setHeadshotModalOpen] = useState(
+    () => initialRoute.studioModal === 'passport-photo'
+  );
   const [freeToolTab, setFreeToolTab] = useState<FreeCVToolTab | null>(null);
-  const [converterTool, setConverterTool] = useState<ConverterToolId | null>(null);
-  const [docEditorSeed, setDocEditorSeed] = useState<DocumentEditorSeed | null>(null);
+  const [converterTool, setConverterTool] = useState<ConverterToolId | null>(() =>
+    initialRoute.studioModal === 'converter' ? 'pdf-to-word' : null
+  );
+  const [docEditorSeed, setDocEditorSeed] = useState<DocumentEditorSeed | null>(() =>
+    initialRoute.studioModal === 'pdf-editor' ? { mode: 'hub' } : null
+  );
   const [careerSuiteTab, setCareerSuiteTab] = useState<CareerSuiteTabId | null>(null);
   const [trackedJobs, setTrackedJobs] = useState<TrackedJobApplication[]>(() =>
     loadTrackedJobs(currentUserId)
@@ -4156,6 +4221,17 @@ export default function App() {
           />
         )}
 
+        {/* Lazy-Loaded Heavy Studios (code-split for faster mobile loads) */}
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-[#071738]/55 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="rounded-2xl bg-white border border-blue-100 shadow-2xl px-6 py-4 flex items-center gap-3 text-sm font-bold text-[#071738]">
+                <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+                <span>{locale === 'fr' ? 'Ouverture du studio...' : 'Opening studio...'}</span>
+              </div>
+            </div>
+          }
+        >
         {/* Headshot Pro Studio Modal */}
         {headshotModalOpen && (
           <HeadshotProModal
@@ -4374,6 +4450,7 @@ export default function App() {
             onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
           />
         )}
+        </Suspense>
 
         {/* Floating Beginner Document Helper Drawer */}
         <AIAssistantDrawer

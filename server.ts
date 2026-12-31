@@ -15,6 +15,16 @@ import {
   type StoredUser,
   type WorkspaceSnapshot,
 } from './server/supabaseStore.js';
+import {
+  GEMINI_PRIMARY_MODEL,
+  getGeminiClient,
+  isGeminiConfigured,
+} from './server/config/env.js';
+import {
+  createRateLimiter,
+  securityHeadersMiddleware,
+} from './server/middleware/security.js';
+import { requestLoggerMiddleware } from './server/middleware/requestLogger.js';
 
 const __filename =
   typeof import.meta !== 'undefined' && typeof import.meta.url === 'string'
@@ -25,23 +35,6 @@ const persistence = new PersistenceStore(__dirname);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
-
-function cleanEnvValue(raw: string | undefined): string {
-  return (raw || '').trim().replace(/^["']+|["']+$/g, '').trim();
-}
-
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = cleanEnvValue(process.env.GEMINI_API_KEY);
-  if (!apiKey) {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Please check your API key in Settings > Secrets.'
-    );
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
 
 const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -1241,6 +1234,9 @@ function ensurePersistenceReady(): Promise<unknown> {
 
 export function createApiApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeadersMiddleware);
+  app.use(requestLoggerMiddleware);
   app.use(express.json({ limit: '25mb' }));
   app.use(
     (
@@ -1263,6 +1259,34 @@ export function createApiApp(): express.Express {
     }
   );
 
+  // Rate limiting tiers (Stage 1 security baseline)
+  const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    keyPrefix: 'auth',
+    message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+  });
+  const aiRateLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 45,
+    keyPrefix: 'ai',
+    message: 'AI request limit reached temporarily. Please wait a moment and try again.',
+  });
+  const generalApiLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 240,
+    keyPrefix: 'api',
+  });
+
+  app.use('/api/auth/login', authRateLimiter);
+  app.use('/api/auth/signup', authRateLimiter);
+  app.use('/api/ai', aiRateLimiter);
+  app.use('/api/extract-template', aiRateLimiter);
+  app.use('/api/parse-document', aiRateLimiter);
+  app.use('/api/parse-cover-letter', aiRateLimiter);
+  app.use('/api/convert', aiRateLimiter);
+  app.use('/api', generalApiLimiter);
+
   // Ensure Supabase / fallback storage probe runs once before handling API requests (works on Vercel serverless too)
   app.use('/api', async (_req, _res, next) => {
     try {
@@ -1277,7 +1301,14 @@ export function createApiApp(): express.Express {
   app.get('/api/health', async (req, res) => {
     try {
       const storage = await persistence.getHealth(req.query.refresh === '1');
-      res.json({ ok: true, storage });
+      res.json({
+        ok: true,
+        service: 'sweeto-docs-api',
+        aiConfigured: isGeminiConfigured(),
+        rateLimiting: true,
+        uptimeSeconds: Math.round(process.uptime()),
+        storage,
+      });
     } catch {
       res.status(500).json({ ok: false, error: 'Health check failed.' });
     }
@@ -2197,7 +2228,7 @@ export function createApiApp(): express.Express {
 
       const ai = getGeminiClient();
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: GEMINI_PRIMARY_MODEL,
         system_instruction: `You are an expert ATS recruiter and friendly career coach reviewing a ${isLetter ? 'cover letter' : 'CV'}. Write in clear, practical, encouraging ${lang} with zero fluff.
 Audit four areas thoroughly and return strictly valid JSON matching the schema:
 1. Scores: honest overall score (0-100), plus sub-scores for skillsScore, formattingScore, and tailoringScore, and 2-4 specific strengths.
@@ -2898,7 +2929,7 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
       const safeRole = typeof currentRole === 'string' ? currentRole.slice(0, 120).trim() : '';
       const ai = getGeminiClient();
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: GEMINI_PRIMARY_MODEL,
         system_instruction:
           `You are an experienced career strategist. Analyze the user's career test answers and return a practical, realistic career profile with 4 tailored job roles (matchPercent between 76 and 98), concise fit explanations, typical salary range, 4 concrete skills per role, and 1 immediate next step. Respond in ${isFr ? 'French' : 'English'} with strictly valid JSON matching the schema.`,
         input: JSON.stringify({
@@ -2973,7 +3004,7 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
 
       const ai = getGeminiClient();
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: GEMINI_PRIMARY_MODEL,
         input: searchPrompt,
         tools: [{ type: 'google_search' }],
         generation_config: { thinking_level: 'low' },
@@ -3112,7 +3143,7 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
         }
 
         const interaction = await ai.interactions.create({
-          model: 'gemini-helium',
+          model: GEMINI_PRIMARY_MODEL,
           system_instruction:
             `You are a senior hiring manager and interview coach. Evaluate the candidate's practice answer honestly and constructively. Give an integer score from 1 to 10, a concise 1-line verdict, 2-3 specific strengths, 2-3 actionable improvements, and a polished, natural strongerAnswer using the STAR method where appropriate. Respond in ${isFr ? 'French' : 'English'} as strictly valid JSON matching the schema.`,
           input: JSON.stringify({
@@ -3149,7 +3180,7 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
       }
 
       const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
+        model: GEMINI_PRIMARY_MODEL,
         system_instruction:
           `You are a senior hiring manager. Generate 6 realistic, high-value ${safeType} interview questions tailored to the target role${safeCompany ? ` at ${safeCompany}` : ''}. For each question include a short category, difficulty (Easy/Medium/Hard or Facile/Moyen/Difficile), why recruiters ask it, 3 concrete keyPoints to cover, and a concise 2-3 sentence sampleOutline. Respond in ${isFr ? 'French' : 'English'} with strictly valid JSON matching the schema.`,
         input: JSON.stringify({
