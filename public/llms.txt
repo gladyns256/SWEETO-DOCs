@@ -1,0 +1,16 @@
+# SWEETO DOCs
+
+> Bilingual (French & English) all-in-one web studio to create, edit, convert, and print CVs, Word & PDF documents, official letters, invoices/receipts, and biometric passport/ID photos in minutes — built for mobile and desktop users in West Africa and worldwide.
+
+- Live URL: https://sweeto-docs-theta.vercel.app/
+- Languages: French (FR) & English (EN)
+- Pricing Model: Free to create, edit, and preview with no sign-up required. Quick utility tools (PDF/Image compression, merge, split) are 100% free. Pay only when downloading/printing high-resolution documents (single download or 24-hour unlimited pass via Wave, Orange Money, MTN MoMo, Moov Money, or Visa/Mastercard).
+
+## 6 Core Studios
+
+1. **Studio 01 — CV & Cover Letter Builder**: 54+ professional CV templates, 20+ cover letter templates, live A4 / US Letter preview, AI bullet improvement, ATS score checker, FR/EN translation, and PDF/Word (.docx) export.
+2. **Studio 02 — Word & PDF Editor (with Direct Scanned OCR & AI Copilot)**: Edit `.docx` documents in a full-text editor with an AI Copilot/Generator (Visa letters, official letters, contracts), or annotate PDFs and scanned images directly with text, whiteout, highlighter, 3-way e-signature (draw/type/upload), passport photo/stamp insertion, page reorder/rotate/delete, and browser OCR (`fra+eng`) with automatic paper-color blending.
+3. **Studio 03 — Smart Official Letters (Courriers & Lettres)**: 14+ guided templates for Job & HR (internship, resignation, leave, employment certificate), Visa & Administrative (visa cover letter, invitation, sponsorship, sworn declaration, power of attorney), Housing, and School — with AI formal polish, translation, and e-signature.
+4. **Studio 04 — Invoices, Quotes & Receipts (Facture, Devis & Reçu)**: Multi-currency (FCFA / XOF default, EUR, USD, GHS, NGN), custom logo, automatic totals/TVA/discounts, PAID/PAYÉ stamp, e-signature, vector PDF export, and WhatsApp sharing.
+5. **Studio 05 — Photo Minute (Passport & ID Photo Studio)**: Official 300 DPI ICAO biometric formats (35x45mm CNI/Passport, 4x4cm, 2x2" US Visa, CV Headshot), live camera capture with face guide, background removal & color replacement (white, light blue, light gray), studio relighting, AI compliance check, and printable 4/6/8-photo sheets.
+6. **Studio 06 — Everyday File Tools & Converter**: Free PDF & Image compressor (WhatsApp / <200KB), PDF Merge & Split, PDF to Word (.docx), PDF to Image (PNG/JPG), Image to Word (OCR), Image to PDF, and Word to PDF.
