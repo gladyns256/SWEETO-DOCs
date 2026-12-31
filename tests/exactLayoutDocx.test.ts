@@ -147,6 +147,25 @@ describe('Exact-Coordinate Editable DOCX Engine', () => {
     expect(docXml).toMatch(/w:pgSz[^>]*w:w="16838"[^>]*w:h="11906"|w:pgSz[^>]*w:h="11906"[^>]*w:w="16838"/);
   });
 
+  it('keeps individual comb-grid letter boxes separate so letters stay centered inside each box', () => {
+    const combLetters = ['H', 'A', 'S', 'S', 'A', 'N', 'E'].map((ch, idx) => ({
+      text: ch,
+      xPt: 120 + idx * 14, // 14pt grid cell pitch
+      yPt: 80,
+      widthPt: 6.5, // ~7.5pt gap between adjacent cell letters
+      heightPt: 10,
+      fontSizePt: 9,
+      bold: false,
+      italic: false,
+      fontFamily: 'Arial' as const,
+    }));
+
+    const boxes = groupSpansIntoExactBoxes(combLetters, 595, 842);
+    expect(boxes).toHaveLength(7);
+    expect(boxes.map((b) => b.text)).toEqual(['H', 'A', 'S', 'S', 'A', 'N', 'E']);
+    expect(boxes[6].xPt).toBe(120 + 6 * 14);
+  });
+
   it('resolves clean #FFFFFF paper even when box borders contain heavy black grid lines', () => {
     const pixels = [
       // 70% dark border/ink pixels + 30% white paper pixels

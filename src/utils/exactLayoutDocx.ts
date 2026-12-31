@@ -119,18 +119,66 @@ export function detectFontStyleFromName(
 }
 
 /**
+ * Checks whether a continuous dark vertical border/divider line exists on the canvas
+ * between two horizontally adjacent text spans (e.g. letter-box comb grids in official forms).
+ */
+function hasVerticalDividerBetween(
+  ctx: CanvasRenderingContext2D,
+  canvasW: number,
+  canvasH: number,
+  prev: RawSpanItem,
+  next: RawSpanItem,
+  pageWidthPt: number,
+  pageHeightPt: number
+): boolean {
+  try {
+    const scaleX = canvasW / Math.max(1, pageWidthPt);
+    const scaleY = canvasH / Math.max(1, pageHeightPt);
+    const xStart = Math.max(0, Math.floor((prev.xPt + prev.widthPt) * scaleX));
+    const xEnd = Math.min(canvasW - 1, Math.ceil(next.xPt * scaleX));
+    if (xEnd <= xStart) return false;
+
+    const yTop = Math.max(0, Math.floor(Math.min(prev.yPt, next.yPt) * scaleY) - 2);
+    const yBot = Math.min(
+      canvasH - 1,
+      Math.ceil(Math.max(prev.yPt + prev.heightPt, next.yPt + next.heightPt) * scaleY) + 2
+    );
+    const sw = xEnd - xStart + 1;
+    const sh = yBot - yTop + 1;
+    if (sw < 1 || sh < 6) return false;
+
+    const data = ctx.getImageData(xStart, yTop, sw, sh).data;
+    for (let px = 0; px < sw; px++) {
+      let darkCount = 0;
+      for (let py = 0; py < sh; py++) {
+        const i = (py * sw + px) * 4;
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (lum < 175) darkCount++;
+      }
+      if (darkCount / sh >= 0.72) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Groups adjacent text spans on the same baseline into editable line segments while
- * keeping separate columns (e.g. table cells, left label vs right value) distinct.
+ * keeping separate columns, table cells, and individual comb-grid letter boxes distinct.
  */
 export function groupSpansIntoExactBoxes(
   spans: RawSpanItem[],
   pageWidthPt: number,
-  pageHeightPt: number
+  pageHeightPt: number,
+  isBlockedByWall?: (prev: RawSpanItem, next: RawSpanItem) => boolean
 ): ExactTextBox[] {
   const clean = spans
     .filter((s) => s.text.trim().length > 0 && s.widthPt > 0.5 && s.heightPt > 0.5)
     .sort((a, b) => {
-      const yTol = Math.max(2.5, Math.min(a.fontSizePt, b.fontSizePt) * 0.35);
+      const yTol = Math.max(2.2, Math.min(a.fontSizePt, b.fontSizePt) * 0.32);
       if (Math.abs(a.yPt - b.yPt) <= yTol) {
         return a.xPt - b.xPt;
       }
@@ -141,8 +189,8 @@ export function groupSpansIntoExactBoxes(
 
   for (const span of clean) {
     let placed = false;
-    // Try matching the most recent group on the same baseline with a small horizontal gap
-    for (let i = groups.length - 1; i >= Math.max(0, groups.length - 12); i--) {
+    // Try matching the most recent group on the same baseline with a normal word/kerning gap
+    for (let i = groups.length - 1; i >= Math.max(0, groups.length - 14); i--) {
       const grp = groups[i];
       const last = grp[grp.length - 1];
       const avgSize = (last.fontSizePt + span.fontSizePt) / 2;
@@ -150,15 +198,29 @@ export function groupSpansIntoExactBoxes(
       const lastRight = last.xPt + last.widthPt;
       const gap = span.xPt - lastRight;
 
-      const sameBaseline = yDiff <= Math.max(2.5, avgSize * 0.36);
-      const sameColumnGap = gap >= -avgSize * 0.6 && gap <= Math.max(avgSize * 1.15, 9.5);
-      const compatibleSize = Math.abs(last.fontSizePt - span.fontSizePt) <= Math.max(2.2, avgSize * 0.25);
+      const sameBaseline = yDiff <= Math.max(2.2, avgSize * 0.34);
+      const compatibleSize =
+        Math.abs(last.fontSizePt - span.fontSizePt) <= Math.max(2.0, avgSize * 0.25);
+      if (!sameBaseline || !compatibleSize) continue;
 
-      if (sameBaseline && sameColumnGap && compatibleSize) {
-        grp.push(span);
-        placed = true;
-        break;
-      }
+      // Never merge single-character boxed form cells (e.g. [H][A][S][S][A][N][E] or [1][4])
+      // when there is a comb-cell spacing gap between them
+      const lastLen = last.text.trim().length;
+      const nextLen = span.text.trim().length;
+      const isCombCellGap = (lastLen === 1 || nextLen === 1) && gap > Math.max(avgSize * 0.34, 2.6);
+      if (isCombCellGap) continue;
+
+      // Normal word spacing in prose is ~0.25-0.45 * fontSize; larger gaps mean separate columns/fields
+      const maxNormalGap = Math.max(avgSize * 0.52, 3.6);
+      const samePhraseGap = gap >= -avgSize * 0.45 && gap <= maxNormalGap;
+      if (!samePhraseGap) continue;
+
+      // Never merge across a vertical grid border or box wall drawn on the page
+      if (isBlockedByWall && isBlockedByWall(last, span)) continue;
+
+      grp.push(span);
+      placed = true;
+      break;
     }
     if (!placed) {
       groups.push([span]);
@@ -523,7 +585,16 @@ async function extractOcrExactBoxesFromCanvas(
     });
   }
 
-  return groupSpansIntoExactBoxes(rawSpans, pageWidthPt, pageHeightPt);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  return groupSpansIntoExactBoxes(
+    rawSpans,
+    pageWidthPt,
+    pageHeightPt,
+    ctx
+      ? (prev, next) =>
+          hasVerticalDividerBetween(ctx, canvas.width, canvas.height, prev, next, pageWidthPt, pageHeightPt)
+      : undefined
+  );
 }
 
 function loadImageElement(file: File): Promise<HTMLImageElement> {
@@ -680,8 +751,8 @@ export async function extractExactLayoutPages(
         Math.min(54, Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]) || item.height || 10)
       );
       const xPt = m[4];
-      // In pdfjs viewport1x transform, m[5] is baseline Y from top; shift up by ascent (~0.84 * fontSize)
-      const yPt = Math.max(0, m[5] - fontSizePt * 0.86);
+      // In pdfjs viewport1x transform, m[5] is baseline Y from top; shift up by balanced cap-ascent (~0.80)
+      const yPt = Math.max(0, m[5] - fontSizePt * 0.8);
       const widthPt = Math.max(
         typeof item.width === 'number' && item.width > 0 ? item.width : 0,
         str.length * fontSizePt * 0.44
@@ -710,7 +781,9 @@ export async function extractExactLayoutPages(
     let boxes: ExactTextBox[];
 
     if (rawSpans.length >= 3) {
-      boxes = groupSpansIntoExactBoxes(rawSpans, pageWidthPt, pageHeightPt);
+      boxes = groupSpansIntoExactBoxes(rawSpans, pageWidthPt, pageHeightPt, (prev, next) =>
+        hasVerticalDividerBetween(ctx, canvas.width, canvas.height, prev, next, pageWidthPt, pageHeightPt)
+      );
     } else {
       sourceMode = 'ocr';
       onStatus?.(`Page ${p}/${totalPages}: Scanned page detected — running OCR...`);
