@@ -26,7 +26,7 @@ import { CVDocumentPreview } from './components/CVDocumentPreview';
 import type { ConverterToolId } from './components/DocumentConverterModal';
 import type { DocumentEditorSeed } from './components/DocumentEditorModal';
 import { FreeCVToolsModal, FreeCVToolTab } from './components/FreeCVToolsModal';
-import { HomeLandingPage } from './components/HomeLandingPage';
+import { RedesignedHomePage } from './components/RedesignedHomePage';
 import { HelpGuideModal } from './components/HubUtilityModals';
 import { LegalInfoModal, LegalTabId } from './components/LegalInfoModal';
 import { LinkedinImportModal } from './components/LinkedinImportModal';
@@ -3580,47 +3580,51 @@ export default function App() {
 
           {/* PUBLIC LANDING HOME PAGE (/) */}
           {view === 'landing' && !activePublicPage && (
-            <HomeLandingPage
+            <RedesignedHomePage
               locale={locale}
               theme={theme}
-              onToggleTheme={handleToggleTheme}
-              documentCount={documents.length}
-              letterCount={letters.length}
-              profileDefaults={profileDefaults}
-              planTier={planTier}
-              proUnlocked={proUnlocked}
-              onUpgradePro={handleUnlockAllTemplates}
-              onToggleLocale={handleToggleLocale}
-              onOpenSidebar={() => setSidebarOpen(true)}
-              onOpenProfile={() => navigateTo('profile')}
-              onStartWithTemplate={(tpl, acc) => handleCreateBlank(tpl, acc)}
-              onOpenTemplatesPage={() => openTemplatesPage('professions')}
-              onOpenWorkspace={(tab = 'library') => navigateTo(tab)}
-              onCreateCoverLetter={handleCreateLetter}
+              isAuthenticated={Boolean(authUser)}
               importingDocument={importingDocument}
-              onImportCVFile={handleImportCVFile}
-              onOpenAIDraft={() => setAiDraftModal('cv')}
-              onOpenResignationBuilder={() => setResignationModalOpen(true)}
-              onOpenResumeChecker={() => setAiReviewModal({ kind: 'cv', tab: 'review' })}
-              onOpenHeadshotPro={() => setHeadshotModalOpen(true)}
-              onOpenSkillsGenerator={() => setFreeToolTab('skills')}
-              onOpenSummaryGenerator={() => setFreeToolTab('summary')}
-              onOpenConverter={(tool = 'pdf-to-word') => setConverterTool(tool)}
-              onOpenDocEditor={() => setDocEditorSeed({ mode: 'hub' })}
-              onOpenSmartLetters={() => setSmartLetterStudioOpen(true)}
-              onOpenInvoiceStudio={() => setInvoiceStudioOpen(true)}
-              onOpenCareerSuite={(tab) => setCareerSuiteTab(tab)}
-              trackedJobCount={trackedJobs.length}
-              authUser={authUser}
+              onToggleLocale={handleToggleLocale}
+              onToggleTheme={handleToggleTheme}
+              onGoHome={() => {
+                setActivePublicPage(null);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onNavigatePublic={navigateToPublicPage}
+              onOpenDashboard={() => navigateTo('library')}
+              onOpenDocuments={() => {
+                setDocsFilterView('all');
+                navigateTo('documents');
+              }}
+              onOpenTemplates={() => navigateToPublicPage({ kind: 'templates' })}
               onOpenAuth={openAuth}
-              notificationsEnabled={notificationsEnabled}
-              notifications={notifications}
-              onToggleNotifications={handleToggleNotifications}
-              onMarkNotificationRead={handleMarkNotificationRead}
-              onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-              onClearNotifications={handleClearNotifications}
-              onOpenLegal={(tab) => setLegalTab(tab)}
-              onOpenCookieSettings={() => setCookieSettingsOpen(true)}
+              onLaunchStudio={(slug: PublicFeatureSlug) => {
+                if (slug === 'word-editor' || slug === 'pdf-editor' || slug === 'ai-assistant') {
+                  setDocEditorSeed({ mode: 'hub' });
+                } else if (slug === 'cv-builder') {
+                  handleCreateBlank();
+                } else if (slug === 'invoice-generator') {
+                  setInvoiceStudioOpen(true);
+                } else if (slug === 'document-converter') {
+                  setConverterTool('pdf-to-word');
+                } else if (slug === 'photo-editor') {
+                  setHeadshotModalOpen(true);
+                }
+              }}
+              onOpenSmartLetters={() => setSmartLetterStudioOpen(true)}
+              onUseMarketplaceTemplate={handleUseMarketplaceTemplate}
+              onImportFile={(file) => {
+                const lower = file.name.toLowerCase();
+                if (lower.endsWith('.docx') || lower.endsWith('.pdf') || file.type.startsWith('image/')) {
+                  setDocEditorSeed({
+                    mode: lower.endsWith('.docx') ? 'word' : 'pdf',
+                    file,
+                  });
+                } else {
+                  void handleImportCVFile(file);
+                }
+              }}
             />
           )}
 
