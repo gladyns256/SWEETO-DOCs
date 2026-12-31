@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { isStaleChunkError, reloadOnceForStaleChunk } from '../utils/lazyWithReload';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -29,6 +30,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     console.error('[SWEETO DOCs ErrorBoundary]', error, info.componentStack);
+    if (isStaleChunkError(error)) {
+      reloadOnceForStaleChunk();
+    }
   }
 
   private handleReload = () => {

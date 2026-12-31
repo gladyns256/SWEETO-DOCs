@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ClipboardCheck,
@@ -75,24 +75,26 @@ import {
   toggleStarInMeta,
 } from './utils/documentLibrary';
 
-const CareerSuiteModal = lazy(() =>
+import { lazyWithReload } from './utils/lazyWithReload';
+
+const CareerSuiteModal = lazyWithReload(() =>
   import('./components/CareerSuiteModal').then((m) => ({ default: m.CareerSuiteModal }))
 );
-const DocumentConverterModal = lazy(() =>
+const DocumentConverterModal = lazyWithReload(() =>
   import('./components/DocumentConverterModal').then((m) => ({
     default: m.DocumentConverterModal,
   }))
 );
-const DocumentEditorModal = lazy(() =>
+const DocumentEditorModal = lazyWithReload(() =>
   import('./components/DocumentEditorModal').then((m) => ({ default: m.DocumentEditorModal }))
 );
-const HeadshotProModal = lazy(() =>
+const HeadshotProModal = lazyWithReload(() =>
   import('./components/HeadshotProModal').then((m) => ({ default: m.HeadshotProModal }))
 );
-const InvoiceStudioModal = lazy(() =>
+const InvoiceStudioModal = lazyWithReload(() =>
   import('./components/InvoiceStudioModal').then((m) => ({ default: m.InvoiceStudioModal }))
 );
-const SmartLetterStudioModal = lazy(() =>
+const SmartLetterStudioModal = lazyWithReload(() =>
   import('./components/SmartLetterStudioModal').then((m) => ({
     default: m.SmartLetterStudioModal,
   }))
