@@ -3462,6 +3462,8 @@ export default function App() {
           {view === 'landing' && (
             <HomeLandingPage
               locale={locale}
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
               documentCount={documents.length}
               letterCount={letters.length}
               profileDefaults={profileDefaults}

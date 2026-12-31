@@ -13,17 +13,21 @@ import {
   FileText,
   FileX2,
   Fingerprint,
+  FolderOpen,
   Globe,
+  LayoutDashboard,
   Layers,
   LayoutList,
   Loader2,
   Menu,
+  Moon,
   Receipt,
   RefreshCw,
   ScanSearch,
   ShieldCheck,
   Shrink,
   Sparkles,
+  Sun,
   Upload,
   UserCircle2,
   UserSquare2,
@@ -53,9 +57,12 @@ import { LegalTabId } from './LegalInfoModal';
 import { PricingPlansSection } from './PricingPlansSection';
 import { AppNotificationItem, NotificationToggle } from './NotificationToggle';
 import { UserPlanTier } from '../data/templateAccess';
+import { AppTheme } from '../utils/theme';
 
 interface HomeLandingPageProps {
   locale: UILocale;
+  theme?: AppTheme;
+  onToggleTheme?: () => void;
   documentCount: number;
   letterCount: number;
   trackedJobCount?: number;
@@ -164,6 +171,8 @@ const SmoothReveal: React.FC<{
 
 export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
   locale,
+  theme = 'light',
+  onToggleTheme,
   documentCount,
   letterCount,
   trackedJobCount = 0,
@@ -465,13 +474,13 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAFBFD] text-[#071738] flex flex-col overflow-x-clip">
+    <div className="min-h-screen bg-[#FAFBFD] dark:bg-[#081121] text-[#071738] dark:text-slate-100 flex flex-col overflow-x-clip transition-colors">
       {/* Floating Frosted Glass Header */}
       <header
         className={`fixed top-0 inset-x-0 z-40 h-14 sm:h-16 transition-all duration-300 sweeto-ease ${
           headerScrolled
-            ? 'bg-white/88 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_12px_36px_-18px_rgba(7,23,56,0.16)]'
-            : 'bg-white/65 backdrop-blur-md border-b border-slate-200/40'
+            ? 'bg-white/92 dark:bg-[#0B162B]/92 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 shadow-[0_12px_36px_-18px_rgba(7,23,56,0.16)]'
+            : 'bg-white/75 dark:bg-[#0B162B]/75 backdrop-blur-md border-b border-slate-200/40 dark:border-slate-800/60'
         }`}
       >
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-1.5 sm:gap-4">
@@ -480,13 +489,13 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
               type="button"
               onClick={onOpenSidebar}
               aria-label={isFr ? 'Ouvrir le menu latéral' : 'Open sidebar menu'}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 bg-white text-[#071738] hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 flex items-center justify-center transition-all duration-200 sweeto-ease active:scale-95 shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#071738] dark:text-slate-100 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 dark:hover:bg-slate-800 flex items-center justify-center transition-all duration-200 sweeto-ease active:scale-95 shrink-0"
             >
               <Menu className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
             </button>
             <a
               href="#top"
-              className="group inline-flex items-center gap-1.5 sm:gap-2.5 font-serif text-[15px] sm:text-xl font-extrabold tracking-tight text-[#071738] whitespace-nowrap min-w-0"
+              className="group inline-flex items-center gap-1.5 sm:gap-2.5 font-serif text-[15px] sm:text-xl font-extrabold tracking-tight text-[#071738] dark:text-white whitespace-nowrap min-w-0"
             >
               <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gradient-to-br from-[#071738] via-[#123B8A] to-blue-600 flex items-center justify-center shadow-md shadow-blue-900/20 group-hover:scale-105 transition-transform duration-300 sweeto-ease shrink-0">
                 <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
@@ -498,32 +507,32 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
           {/* Center Pill Navigation */}
           <nav
             aria-label={isFr ? 'Navigation principale' : 'Primary navigation'}
-            className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-slate-100/85 border border-slate-200/75"
+            className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-slate-100/85 dark:bg-slate-900/90 border border-slate-200/75 dark:border-slate-800"
           >
             <button
               type="button"
-              onClick={() => onOpenWorkspace('documents')}
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#071738] hover:text-blue-700 hover:bg-white hover:shadow-xs inline-flex items-center gap-1.5 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
-            >
-              <FilePenLine className="w-3.5 h-3.5 text-blue-600" />
-              <span>{isFr ? 'Créateur de CV' : 'CV builder'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onCreateCoverLetter}
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#071738] hover:text-blue-700 hover:bg-white hover:shadow-xs inline-flex items-center gap-1.5 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
-            >
-              <FileCheck2 className="w-3.5 h-3.5 text-blue-600" />
-              <span>{isFr ? 'Lettre de motivation' : 'Cover letter'}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onOpenWorkspace('library')}
-              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#071738] hover:text-blue-700 hover:bg-white hover:shadow-xs transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-bold text-[#071738] dark:text-slate-100 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs inline-flex items-center gap-1.5 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
             >
-              {isFr ? 'Ma bibliothèque' : 'My Library'}
+              <LayoutDashboard className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <span>{isFr ? 'Tableau de bord' : 'Dashboard'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenWorkspace('documents')}
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#071738] dark:text-slate-100 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs inline-flex items-center gap-1.5 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <span>{isFr ? 'Mes Documents' : 'My Documents'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTemplatesPage}
+              className="px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-[#071738] dark:text-slate-100 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0"
+            >
+              {isFr ? 'Modèles' : 'Templates'}
             </button>
 
             <div ref={featuresMenuRef} className="relative">
@@ -535,10 +544,10 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                 className={`px-3.5 py-1.5 rounded-full text-[13px] font-bold inline-flex items-center gap-1 transition-all duration-200 sweeto-ease whitespace-nowrap shrink-0 ${
                   featuresOpen
                     ? 'bg-[#071738] text-white shadow-sm'
-                    : 'text-[#071738] hover:text-blue-700 hover:bg-white hover:shadow-xs'
+                    : 'text-[#071738] dark:text-slate-100 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-white dark:hover:bg-slate-800 hover:shadow-xs'
                 }`}
               >
-                <span>{isFr ? 'Fonctionnalités' : 'Features'}</span>
+                <span>{isFr ? 'Studios & Outils' : 'Studios & Tools'}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-300 sweeto-ease ${
                     featuresOpen ? 'rotate-180' : ''
@@ -879,13 +888,31 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-slate-800 text-[#071738] dark:text-amber-300 flex items-center justify-center transition-colors shrink-0"
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleLocale}
               aria-label={isFr ? 'Changer la langue (FR / EN)' : 'Switch language (FR / EN)'}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-slate-200/90 bg-white hover:bg-blue-50 text-[11px] font-extrabold text-[#071738] tracking-wide transition-colors shrink-0"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-blue-50 dark:hover:bg-slate-800 text-[11px] font-extrabold text-[#071738] dark:text-slate-100 tracking-wide transition-colors shrink-0"
             >
               {locale.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenWorkspace('library')}
+              className="hidden sm:inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/70 text-blue-800 dark:text-sky-300 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              <span>{isFr ? 'Espace App' : 'Open App'}</span>
             </button>
             {onToggleNotifications && (
               <NotificationToggle
@@ -945,7 +972,7 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
 
       <main id="top" className="flex-1 pt-14 sm:pt-16">
         {/* SECTION 1: BOLD EDITORIAL HERO + SCULPTED MIDNIGHT SHOWCASE STAGE */}
-        <section className="relative overflow-hidden bg-gradient-to-b from-[#F4F8FF] via-[#FAFBFD] to-white">
+        <section className="relative overflow-hidden bg-gradient-to-b from-[#F4F8FF] via-[#FAFBFD] to-white dark:from-[#0B162B] dark:via-[#081121] dark:to-[#081121]">
           {/* Subtle Architectural Grid & Ambient Atmospheric Glows */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 sweeto-hero-grid" />
           <div
@@ -961,57 +988,67 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-8 lg:gap-10 xl:gap-14 items-center">
               {/* Left: Bold Display Headline, High-Contrast Copy & Tactile Pill Actions */}
               <div className="animate-sweeto-fade-up">
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-blue-200/80 shadow-xs mb-5">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/90 border border-blue-200/80 dark:border-slate-700 shadow-xs mb-5">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
                   </span>
-                  <span className="text-xs font-bold tracking-wide text-[#071738]">
+                  <span className="text-xs font-bold tracking-wide text-[#071738] dark:text-slate-100">
                     {isFr
-                      ? 'Atelier CV, PDF & Carrière'
-                      : 'CV, PDF & Career Studio'}
+                      ? 'Suite Documents · 6 Studios Tout-en-Un'
+                      : 'All your documents. One workspace.'}
                   </span>
-                  <span className="text-slate-300" aria-hidden="true">
+                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">
                     ·
                   </span>
-                  <span className="text-xs font-mono font-bold text-blue-600">
-                    {ALL_PROFESSION_TEMPLATES.length}+ {isFr ? 'modèles' : 'layouts'}
+                  <span className="text-xs font-mono font-bold text-blue-600 dark:text-sky-400">
+                    {ALL_PROFESSION_TEMPLATES.length}+ {isFr ? 'modèles' : 'templates'}
                   </span>
                 </div>
 
-                <h1 className="font-serif text-[2.45rem] sm:text-[3.15rem] lg:text-[3.45rem] xl:text-[3.85rem] font-extrabold tracking-[-0.035em] text-[#071738] leading-[1.02] max-w-xl">
+                <h1 className="font-serif text-[2.35rem] sm:text-[3.1rem] lg:text-[3.4rem] xl:text-[3.8rem] font-extrabold tracking-[-0.035em] text-[#071738] dark:text-white leading-[1.03] max-w-xl">
                   {isFr ? (
                     <>
-                      Créez votre CV, éditez vos PDF et{' '}
-                      <span className="bg-gradient-to-r from-[#1245B5] via-[#2563EB] to-[#0284C7] bg-clip-text text-transparent">
-                        décrochez le poste.
+                      Tous vos documents.{' '}
+                      <span className="bg-gradient-to-r from-[#1245B5] via-[#2563EB] to-[#0284C7] dark:from-sky-300 dark:via-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
+                        Un seul espace pro.
                       </span>
                     </>
                   ) : (
                     <>
-                      Build your CV, edit any PDF, and{' '}
-                      <span className="bg-gradient-to-r from-[#1245B5] via-[#2563EB] to-[#0284C7] bg-clip-text text-transparent">
-                        land the right role.
+                      All your documents.{' '}
+                      <span className="bg-gradient-to-r from-[#1245B5] via-[#2563EB] to-[#0284C7] dark:from-sky-300 dark:via-blue-400 dark:to-indigo-300 bg-clip-text text-transparent">
+                        One workspace.
                       </span>
                     </>
                   )}
                 </h1>
 
-                <p className="mt-5 text-base sm:text-[17px] font-medium text-slate-600 leading-[1.6] max-w-lg">
+                <p className="mt-5 text-base sm:text-[17px] font-medium text-slate-600 dark:text-slate-300 leading-[1.6] max-w-lg">
                   {isFr
-                    ? 'Composez des CV et lettres coordonnés, éditez ou convertissez vos fichiers Word & PDF, explorez des offres à distance et préparez vos entretiens dans un seul studio fluide.'
-                    : 'Design print-ready CVs and matching letters, edit or convert Word and PDF files, discover live and remote jobs, track applications, and rehearse interviews in one seamless studio.'}
+                    ? 'Créez et éditez vos Word & PDF (avec OCR), CV professionnels, lettres officielles & Visa, factures FCFA et photos passeport 300 DPI — gratuitement et sans inscription.'
+                    : 'Create, edit, convert, and print Word & PDF files (with scanned OCR), CVs, official & visa letters, invoices, and 300 DPI passport photos — free to build with no sign-up.'}
                 </p>
 
                 {/* Primary CTA Row */}
-                <div className="mt-7 flex flex-wrap items-center gap-3">
+                <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => onOpenWorkspace('library')}
+                    className="group inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3 rounded-full bg-[#071738] dark:bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-[0_18px_38px_-12px_rgba(7,23,56,0.48)] hover:shadow-[0_22px_44px_-12px_rgba(37,99,235,0.52)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 sweeto-ease whitespace-nowrap shrink-0"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-sky-300 dark:text-white" />
+                    <span>{isFr ? 'Ouvrir l’espace de travail' : 'Open Workspace'}</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-300 sweeto-ease group-hover:translate-x-1" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => onStartWithTemplate(heroTemplate, heroAccent)}
-                    className="group inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 py-3 rounded-full bg-[#071738] hover:bg-blue-700 text-white text-sm font-bold shadow-[0_18px_38px_-12px_rgba(7,23,56,0.48)] hover:shadow-[0_22px_44px_-12px_rgba(37,99,235,0.52)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 sweeto-ease whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-full bg-white dark:bg-slate-900 border border-blue-200 dark:border-slate-700 hover:border-blue-400 hover:bg-blue-50/70 dark:hover:bg-slate-800 text-[#071738] dark:text-slate-100 text-sm font-bold shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 sweeto-ease whitespace-nowrap shrink-0"
                   >
-                    <span>{isFr ? 'Créer mon CV' : 'Create my CV'}</span>
-                    <ArrowRight className="w-4 h-4 transition-transform duration-300 sweeto-ease group-hover:translate-x-1" />
+                    <FilePenLine className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+                    <span>{isFr ? 'Créer un CV' : 'Create CV'}</span>
                   </button>
 
                   <input
@@ -1028,7 +1065,7 @@ export const HomeLandingPage: React.FC<HomeLandingPageProps> = ({
                   />
                   <label
                     htmlFor="landing-cv-upload"
-                    className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-full bg-white border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/50 text-[#071738] text-sm font-bold shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer transition-all duration-300 sweeto-ease whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-slate-800 text-[#071738] dark:text-slate-100 text-sm font-bold shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 cursor-pointer transition-all duration-300 sweeto-ease whitespace-nowrap shrink-0 ${
                       importingDocument ? 'opacity-60 pointer-events-none' : ''
                     }`}
                   >
