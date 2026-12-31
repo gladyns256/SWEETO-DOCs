@@ -25,6 +25,7 @@ import { PDFDocument } from 'pdf-lib';
 import { UILocale } from '../types/cv';
 import {
   convertImagesToPdf,
+  downloadExactVisualDocAsWord,
   downloadStructuredDocAsWord,
   downloadTextAsPdf,
   ExtractedDocStructure,
@@ -144,6 +145,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   const [wordFile, setWordFile] = useState<File | null>(null);
   const [wordSourcePreview, setWordSourcePreview] = useState<WordSourcePreview | null>(null);
   const [extractedDoc, setExtractedDoc] = useState<ExtractedDocStructure | null>(null);
+  const [wordExportMode, setWordExportMode] = useState<'structured' | 'exact'>('structured');
 
   // PDF -> Image state
   const [pdfImgFile, setPdfImgFile] = useState<File | null>(null);
@@ -365,11 +367,21 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
   };
 
   const handleDownloadExtractedWord = async () => {
-    if (!extractedDoc || !wordFile) return;
+    if (!wordFile) return;
+    if (wordExportMode === 'structured' && !extractedDoc) return;
     setBusy(true);
     resetMessages();
     try {
-      await downloadStructuredDocAsWord(extractedDoc, wordFile.name);
+      if (wordExportMode === 'exact') {
+        setStatusText(
+          isFr
+            ? 'Création du .docx visuel identique (logos, tableaux et tampons)...'
+            : 'Building 100% visually identical .docx (logos, tables & stamps)...'
+        );
+        await downloadExactVisualDocAsWord(wordFile, wordFile.name);
+      } else if (extractedDoc) {
+        await downloadStructuredDocAsWord(extractedDoc, wordFile.name);
+      }
       const msg = isFr
         ? 'Fichier Word (.docx) téléchargé'
         : 'Word (.docx) file downloaded';
@@ -379,6 +391,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
       setError(err instanceof Error ? err.message : 'Download failed.');
     } finally {
       setBusy(false);
+      setStatusText('');
     }
   };
 
@@ -1217,80 +1230,313 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
 
                   {/* Right: Extracted Editable Word Preview */}
                   <div className="rounded-3xl border border-slate-200/85 bg-white shadow-sm overflow-hidden flex flex-col">
-                    <div className="px-5 py-3.5 bg-[#F5F8FF] border-b border-slate-200/70 flex items-center justify-between gap-2 flex-wrap">
-                      <div className="text-xs font-bold text-[#071738]">
-                        {isFr ? 'Aperçu Word (.docx)' : 'Word (.docx) sheet preview'}
-                        {extractedDoc && (
-                          <span className="font-mono text-blue-700 font-semibold tabular-nums ml-1.5">
-                            · {extractedDoc.blocks.length} {isFr ? 'blocs' : 'blocks'}
-                          </span>
-                        )}
-                      </div>
-                      {extractedDoc && (
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {onOpenInEditor && (
+                    <div className="px-4 sm:px-5 py-3 bg-[#F5F8FF] border-b border-slate-200/70 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="text-xs font-bold text-[#071738]">
+                          {isFr ? 'Aperçu Word (.docx)' : 'Word (.docx) sheet preview'}
+                          {extractedDoc && wordExportMode === 'structured' && (
+                            <span className="font-mono text-blue-700 font-semibold tabular-nums ml-1.5">
+                              · {extractedDoc.blocks.length} {isFr ? 'blocs' : 'blocks'}
+                            </span>
+                          )}
+                        </div>
+                        {(extractedDoc || wordFile) && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {onOpenInEditor && wordFile && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  onOpenInEditor({
+                                    mode: 'pdf',
+                                    file: wordFile,
+                                    sourceFilename: wordFile.name,
+                                  })
+                                }
+                                title={
+                                  isFr
+                                    ? 'Garder 100% du design original (logo, tampon, tableau) et modifier les textes directement sur le PDF'
+                                    : 'Keep 100% of original logo, stamp & borders and edit text directly on the PDF via OCR'
+                                }
+                                className="h-8 px-3 rounded-full border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#092D64] text-[11px] font-bold inline-flex items-center gap-1"
+                              >
+                                <Eye className="w-3 h-3 text-blue-600" />
+                                <span>{isFr ? 'Éditer sur PDF (100% fidèle)' : 'Edit on PDF (100% look)'}</span>
+                              </button>
+                            )}
+                            {onOpenInEditor && extractedDoc && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  onOpenInEditor({
+                                    mode: 'word',
+                                    structure: extractedDoc,
+                                    sourceFilename: wordFile?.name || 'document.docx',
+                                  })
+                                }
+                                className="h-8 px-3 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-[11px] font-bold inline-flex items-center gap-1"
+                              >
+                                <FileEdit className="w-3 h-3 text-blue-600" />
+                                <span>{isFr ? 'Éditer Word' : 'Edit text'}</span>
+                              </button>
+                            )}
                             <button
                               type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                onOpenInEditor({
-                                  mode: 'word',
-                                  structure: extractedDoc,
-                                  sourceFilename: wordFile?.name || 'document.docx',
-                                })
-                              }
-                              className="h-8 px-3.5 rounded-full border border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50 text-[#071738] text-xs font-bold inline-flex items-center gap-1.5"
+                              disabled={busy || (wordExportMode === 'structured' && !extractedDoc)}
+                              onClick={handleDownloadExtractedWord}
+                              className="h-8 px-3.5 rounded-full bg-[#071738] hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
                             >
-                              <FileEdit className="w-3.5 h-3.5 text-blue-600" />
-                              <span>{isFr ? 'Modifier' : 'Edit text'}</span>
+                              <Download className="w-3.5 h-3.5" />
+                              <span>{isFr ? 'Télécharger .docx' : 'Download .docx'}</span>
                             </button>
-                          )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Mode Switcher: Editable Tables & Layout vs Exact Visual Page */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-100/80">
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white border border-slate-200">
                           <button
                             type="button"
-                            disabled={busy}
-                            onClick={handleDownloadExtractedWord}
-                            className="h-8 px-4 rounded-full bg-[#071738] hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                            onClick={() => setWordExportMode('structured')}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                              wordExportMode === 'structured'
+                                ? 'bg-[#092D64] text-white'
+                                : 'text-slate-600 hover:text-[#092D64]'
+                            }`}
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>{isFr ? 'Télécharger .docx' : 'Download .docx'}</span>
+                            {isFr ? 'Tableaux & Texte modifiables' : 'Editable Tables & Layout'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWordExportMode('exact')}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                              wordExportMode === 'exact'
+                                ? 'bg-[#092D64] text-white'
+                                : 'text-slate-600 hover:text-[#092D64]'
+                            }`}
+                          >
+                            {isFr ? 'Aspect 100% identique (.docx)' : 'Exact Visual Page (.docx)'}
                           </button>
                         </div>
-                      )}
+                        <span className="text-[10.5px] text-slate-500">
+                          {wordExportMode === 'structured'
+                            ? isFr
+                              ? 'Tableaux, colonnes et chiffres modifiables dans Word'
+                              : 'Real Word tables, columns & editable text'
+                            : isFr
+                            ? 'Conserve logos, tampons et cadres à l’identique dans Word'
+                            : 'Keeps logos, stamps & exact borders pixel-for-pixel in Word'}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex-1 bg-slate-100/70 p-5 overflow-y-auto min-h-[420px] lg:min-h-[540px] max-h-[68vh]">
-                      {extractedDoc ? (
-                        <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-6 space-y-2.5 text-xs text-slate-800">
+
+                    <div className="flex-1 bg-slate-100/70 p-4 sm:p-5 overflow-y-auto min-h-[420px] lg:min-h-[540px] max-h-[68vh]">
+                      {wordExportMode === 'exact' && wordSourcePreview?.dataUrl ? (
+                        <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-3 flex flex-col items-center gap-3">
+                          <img
+                            src={wordSourcePreview.dataUrl}
+                            alt={wordFile?.name || 'Exact Word visual preview'}
+                            className="max-w-full max-h-[480px] object-contain border border-slate-100 shadow-xs"
+                          />
+                          <p className="text-[11px] text-slate-500 text-center max-w-md">
+                            {isFr
+                              ? 'Ce mode exporte chaque page à l’identique dans Microsoft Word (.docx). Pour modifier un mot ou un chiffre tout en gardant ce design exact, cliquez sur « Éditer sur PDF (100% fidèle) ».'
+                              : 'This mode embeds every page identically inside Word (.docx). To change text or numbers while keeping this exact design, click "Edit on PDF (100% look)" above.'}
+                          </p>
+                        </div>
+                      ) : extractedDoc ? (
+                        <div className="bg-white border border-slate-200 shadow-sm rounded-sm p-4 sm:p-6 space-y-3 text-[11px] text-slate-800">
                           {extractedDoc.title && (
-                            <h4 className="text-base font-extrabold text-[#0F244D] tracking-tight">
-                              {extractedDoc.title}
-                            </h4>
+                            <div className="text-center border-b border-slate-200 pb-2">
+                              <h4
+                                style={{ color: extractedDoc.accentHex || '#0F244D' }}
+                                className="text-sm sm:text-base font-extrabold tracking-tight"
+                              >
+                                {extractedDoc.title}
+                              </h4>
+                              {extractedDoc.subtitle && (
+                                <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                                  {extractedDoc.subtitle}
+                                </p>
+                              )}
+                            </div>
                           )}
-                          {extractedDoc.blocks.map((block, idx) => (
-                            <p
-                              key={idx}
-                              className={
-                                block.type === 'heading'
-                                  ? 'text-[13px] font-bold text-blue-700 pt-2.5 border-b border-blue-100 pb-1'
-                                  : block.type === 'subheading'
-                                  ? 'text-xs font-bold text-[#0F244D] pt-1'
-                                  : block.type === 'bullet'
-                                  ? 'pl-4 text-xs leading-relaxed text-slate-700'
-                                  : 'text-xs leading-relaxed text-slate-700'
-                              }
-                            >
-                              {block.type === 'bullet'
-                                ? `• ${block.text.replace(/^[-•*]\s*/, '')}`
-                                : block.text}
-                            </p>
-                          ))}
+
+                          {extractedDoc.blocks.map((block, idx) => {
+                            const alignCls =
+                              block.align === 'center'
+                                ? 'text-center'
+                                : block.align === 'right'
+                                ? 'text-right'
+                                : 'text-left';
+
+                            if (block.type === 'divider') {
+                              return <hr key={idx} className="border-slate-300 my-2" />;
+                            }
+
+                            if (block.type === 'columns') {
+                              return (
+                                <div
+                                  key={idx}
+                                  className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-1"
+                                >
+                                  <div className="space-y-0.5">
+                                    {(block.leftLines || []).map((line, i) => (
+                                      <p
+                                        key={i}
+                                        className={
+                                          i === 0
+                                            ? 'font-extrabold text-[#0F244D] text-[11.5px]'
+                                            : 'text-[10.5px] text-slate-700 leading-snug'
+                                        }
+                                      >
+                                        {line}
+                                      </p>
+                                    ))}
+                                  </div>
+                                  <div
+                                    className={`space-y-0.5 ${
+                                      block.rightBoxed
+                                        ? 'rounded-md border border-slate-300 bg-slate-50/90 p-2.5 text-left'
+                                        : 'sm:text-right'
+                                    }`}
+                                  >
+                                    {(block.rightLines || []).map((line, i) => (
+                                      <p
+                                        key={i}
+                                        className={
+                                          i === 0
+                                            ? 'font-extrabold text-[#0F244D] text-[11.5px]'
+                                            : 'text-[10.5px] text-slate-700 leading-snug'
+                                        }
+                                      >
+                                        {line}
+                                      </p>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            if (block.type === 'table') {
+                              const headers = block.headers || [];
+                              const rows = block.rows || [];
+                              const colCount = Math.max(
+                                headers.length,
+                                ...rows.map((r) => r.length),
+                                1
+                              );
+                              return (
+                                <div key={idx} className="overflow-x-auto rounded border border-slate-300">
+                                  <table className="w-full border-collapse text-[10px]">
+                                    {headers.length > 0 && (
+                                      <thead>
+                                        <tr className="bg-[#EEF3FA] border-b border-slate-300">
+                                          {Array.from({ length: colCount }, (_, cIdx) => (
+                                            <th
+                                              key={cIdx}
+                                              className={`px-2 py-1.5 font-extrabold text-[#0F244D] border-r last:border-r-0 border-slate-200 whitespace-nowrap ${
+                                                block.alignments?.[cIdx] === 'right'
+                                                  ? 'text-right'
+                                                  : block.alignments?.[cIdx] === 'center'
+                                                  ? 'text-center'
+                                                  : 'text-left'
+                                              }`}
+                                            >
+                                              {headers[cIdx] || ''}
+                                            </th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                    )}
+                                    <tbody>
+                                      {rows.map((row, rIdx) => {
+                                        const isLastHighlighted = Boolean(
+                                          block.highlightLastRow && rIdx === rows.length - 1
+                                        );
+                                        return (
+                                          <tr
+                                            key={rIdx}
+                                            className={`border-b last:border-b-0 border-slate-200 ${
+                                              isLastHighlighted
+                                                ? 'bg-slate-200/80 font-extrabold text-[#0F244D]'
+                                                : rIdx % 2 === 1
+                                                ? 'bg-slate-50/60'
+                                                : 'bg-white'
+                                            }`}
+                                          >
+                                            {Array.from({ length: colCount }, (_, cIdx) => (
+                                              <td
+                                                key={cIdx}
+                                                className={`px-2 py-1 border-r last:border-r-0 border-slate-200 tabular-nums ${
+                                                  block.alignments?.[cIdx] === 'right'
+                                                    ? 'text-right font-mono'
+                                                    : block.alignments?.[cIdx] === 'center'
+                                                    ? 'text-center'
+                                                    : 'text-left'
+                                                }`}
+                                              >
+                                                {row[cIdx] || ''}
+                                              </td>
+                                            ))}
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              );
+                            }
+
+                            if (block.type === 'callout') {
+                              return (
+                                <div
+                                  key={idx}
+                                  className="rounded-md bg-[#EEF3FA] border border-[#0F244D]/30 border-l-4 border-l-[#0F244D] px-3 py-2 flex items-center justify-between gap-2"
+                                >
+                                  <span className="text-xs font-extrabold text-[#0F244D]">
+                                    {block.text}
+                                  </span>
+                                  {block.rightText && (
+                                    <span className="text-xs font-mono font-extrabold text-blue-700">
+                                      {block.rightText}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <p
+                                key={idx}
+                                className={`${alignCls} ${
+                                  block.type === 'heading'
+                                    ? 'text-[12px] font-bold text-[#0F244D] pt-2 border-b border-slate-200 pb-0.5'
+                                    : block.type === 'subheading'
+                                    ? 'text-[11.5px] font-bold text-[#0F244D] pt-1'
+                                    : block.type === 'bullet'
+                                    ? 'pl-4 text-[11px] leading-relaxed text-slate-700'
+                                    : `text-[11px] leading-relaxed text-slate-700 ${
+                                        block.bold ? 'font-bold text-[#0F244D]' : ''
+                                      }`
+                                }`}
+                              >
+                                {block.type === 'bullet'
+                                  ? `• ${block.text.replace(/^[-•*]\s*/, '')}`
+                                  : block.text}
+                              </p>
+                            );
+                          })}
                         </div>
                       ) : (
                         <div className="h-full flex flex-col items-center justify-center gap-2 text-xs font-semibold text-slate-500 py-14">
                           <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
                           <span>
                             {isFr
-                              ? 'Extraction de la mise en forme Word...'
-                              : 'Extracting Word document structure...'}
+                              ? 'Extraction des tableaux et de la mise en forme Word...'
+                              : 'Extracting tables & Word layout structure...'}
                           </span>
                         </div>
                       )}

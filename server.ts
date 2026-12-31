@@ -2747,17 +2747,94 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
   const CONVERT_TO_DOCX_SCHEMA = {
     type: 'object',
     properties: {
-      title: { type: 'string', description: 'Main document title if present, otherwise empty string.' },
+      title: {
+        type: 'string',
+        description:
+          'Main document title if there is a single centered/top title (e.g. "BULLETIN DE PAIE"), otherwise empty string if already captured in a columns header block.',
+      },
+      subtitle: {
+        type: 'string',
+        description: 'Optional subtitle or period line directly under the title (e.g. "AOÛT 2026").',
+      },
+      accentHex: {
+        type: 'string',
+        description: 'Primary brand/header hex color seen in the document (e.g. "#0F244D"), or "#0F244D".',
+      },
       blocks: {
         type: 'array',
-        description: 'Ordered document content blocks from top to bottom without omitting any text.',
+        description:
+          'Ordered document layout blocks from top to bottom preserving tables, 2-column headers/boxes, summary callouts, alignments, and every single visible word and number.',
         items: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['heading', 'subheading', 'paragraph', 'bullet'] },
-            text: { type: 'string' },
+            type: {
+              type: 'string',
+              enum: [
+                'heading',
+                'subheading',
+                'paragraph',
+                'bullet',
+                'columns',
+                'table',
+                'callout',
+                'divider',
+              ],
+            },
+            text: {
+              type: 'string',
+              description: 'Primary text for heading, subheading, paragraph, bullet, or left label of callout.',
+            },
+            rightText: {
+              type: 'string',
+              description: 'Right-aligned value for callout blocks (e.g. "301 510 FCFA").',
+            },
+            align: {
+              type: 'string',
+              enum: ['left', 'center', 'right'],
+              description: 'Text alignment matching the original document.',
+            },
+            bold: { type: 'boolean' },
+            leftLines: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'For "columns" blocks: ordered lines appearing on the left side.',
+            },
+            rightLines: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'For "columns" blocks: ordered lines appearing on the right side.',
+            },
+            rightBoxed: {
+              type: 'boolean',
+              description:
+                'For "columns" blocks: true when the right side is inside a bordered or shaded box (such as recipient/employee address box).',
+            },
+            headers: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'For "table" blocks: exact column header labels from left to right.',
+            },
+            rows: {
+              type: 'array',
+              items: {
+                type: 'array',
+                items: { type: 'string' },
+              },
+              description:
+                'For "table" blocks: each row is an array of cell strings with the exact same number of columns as headers. Use "" for empty cells so columns stay aligned!',
+            },
+            alignments: {
+              type: 'array',
+              items: { type: 'string', enum: ['left', 'center', 'right'] },
+              description:
+                'For "table" blocks: per-column alignment (use "right" for numeric/currency/rate columns and "left" for descriptions).',
+            },
+            highlightLastRow: {
+              type: 'boolean',
+              description: 'For "table" blocks: true when the last row is a totals/subtotal row.',
+            },
           },
-          required: ['type', 'text'],
+          required: ['type'],
         },
       },
     },
@@ -2805,12 +2882,17 @@ Audit four areas thoroughly and return strictly valid JSON matching the schema:
       const interaction = await ai.interactions.create({
         model: 'gemini-3.5-flash-lite',
         system_instruction:
-          'You are an accurate document converter. Transcribe 100% of the visible text from the uploaded PDF or image in exact reading order so it can be reconstructed into a clean, editable Microsoft Word (.docx) document. Preserve the original language verbatim, classify each block accurately as heading, subheading, paragraph, or bullet, and never summarize or skip lines. Return strictly valid JSON matching the schema.',
+          'You are an expert layout-preserving PDF-to-Word document converter. Reconstruct the uploaded PDF or image faithfully into structured Microsoft Word layout blocks so the Word document closely matches the original visual appearance: ' +
+          '1) ALWAYS use "table" blocks (with headers, rows, alignments, and empty "" cells where blank) for ANY tabular data such as payslips (bulletins de paie), invoices, financial grids, cumuls, schedules, or multi-column lists—NEVER flatten table rows into plain paragraphs. ' +
+          '2) ALWAYS use "columns" blocks (leftLines + rightLines + rightBoxed) whenever content sits side-by-side (e.g. company header left & document title right, or employee metadata left & bordered recipient box right). ' +
+          '3) Use "callout" blocks (text + rightText) for highlighted total bars like "NET A PAYER" or "TOTAL TTC". ' +
+          '4) Use "divider" blocks for horizontal lines and preserve exact text alignment (left/center/right) for headers and footers. ' +
+          '5) Transcribe 100% of visible text and numbers verbatim in the original language without summarizing or skipping anything. Return strictly valid JSON matching the schema.',
         input: [
           contentBlock,
           {
             type: 'text',
-            text: 'Extract all text and structural headings/paragraphs/bullets from this document verbatim in reading order.',
+            text: 'Convert this document to layout-faithful Word blocks, preserving every table with aligned columns, every 2-column header/metadata split, callout totals, dividers, and all text verbatim.',
           },
         ],
         generation_config: { thinking_level: 'minimal' },

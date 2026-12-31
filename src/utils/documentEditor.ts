@@ -163,13 +163,61 @@ export function createEditableBlocksFromStructure(
   fallbackTitle: string
 ): { title: string; blocks: EditableDocBlock[] } {
   const title = structure.title.trim() || fallbackTitle;
-  const blocks: EditableDocBlock[] = structure.blocks.map((b) => ({
-    id: createBlockId(),
-    type: b.type,
-    text: b.type === 'bullet' ? b.text.replace(/^[-•*]\s*/, '') : b.text,
-    bold: b.type === 'heading' || b.type === 'subheading',
-    align: 'left',
-  }));
+  const blocks: EditableDocBlock[] = [];
+
+  for (const b of structure.blocks) {
+    if (b.type === 'divider') {
+      blocks.push({ id: createBlockId(), type: 'divider', text: '', align: 'left' });
+    } else if (b.type === 'columns') {
+      const lines = [...(b.leftLines || []), ...(b.rightLines || [])];
+      if (lines.length > 0) {
+        blocks.push({
+          id: createBlockId(),
+          type: 'paragraph',
+          text: lines.join('\n'),
+          align: 'left',
+        });
+      }
+    } else if (b.type === 'table') {
+      const headerLine = (b.headers || []).filter(Boolean).join('  |  ');
+      if (headerLine) {
+        blocks.push({
+          id: createBlockId(),
+          type: 'subheading',
+          text: headerLine,
+          bold: true,
+          align: 'left',
+        });
+      }
+      for (const row of b.rows || []) {
+        const line = row.filter(Boolean).join('  |  ');
+        if (line) {
+          blocks.push({
+            id: createBlockId(),
+            type: 'paragraph',
+            text: line,
+            align: 'left',
+          });
+        }
+      }
+    } else if (b.type === 'callout') {
+      blocks.push({
+        id: createBlockId(),
+        type: 'heading',
+        text: b.rightText ? `${b.text} — ${b.rightText}` : b.text,
+        bold: true,
+        align: 'left',
+      });
+    } else {
+      blocks.push({
+        id: createBlockId(),
+        type: b.type,
+        text: b.type === 'bullet' ? b.text.replace(/^[-•*]\s*/, '') : b.text,
+        bold: b.bold ?? (b.type === 'heading' || b.type === 'subheading'),
+        align: b.align || 'left',
+      });
+    }
+  }
 
   if (blocks.length === 0) {
     blocks.push({

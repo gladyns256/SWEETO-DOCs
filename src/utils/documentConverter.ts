@@ -1,9 +1,17 @@
 import {
+  AlignmentType,
   BorderStyle,
   Document,
+  ImageRun,
   Packer,
   Paragraph,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
   TextRun,
+  VerticalAlign,
+  WidthType,
 } from 'docx';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -26,13 +34,35 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+export type ExtractedBlockAlignment = 'left' | 'center' | 'right';
+
 export interface ExtractedDocBlock {
-  type: 'heading' | 'subheading' | 'paragraph' | 'bullet';
+  type:
+    | 'heading'
+    | 'subheading'
+    | 'paragraph'
+    | 'bullet'
+    | 'columns'
+    | 'table'
+    | 'callout'
+    | 'divider';
   text: string;
+  rightText?: string;
+  align?: ExtractedBlockAlignment;
+  bold?: boolean;
+  leftLines?: string[];
+  rightLines?: string[];
+  rightBoxed?: boolean;
+  headers?: string[];
+  rows?: string[][];
+  alignments?: ExtractedBlockAlignment[];
+  highlightLastRow?: boolean;
 }
 
 export interface ExtractedDocStructure {
   title: string;
+  subtitle?: string;
+  accentHex?: string;
   blocks: ExtractedDocBlock[];
 }
 
@@ -213,16 +243,108 @@ export async function extractDocumentForWord(
           : 'Could not convert this file to Word right now.'
       );
       if (res.ok && payload.document) {
-        const doc = payload.document as ExtractedDocStructure;
-        const blocks = Array.isArray(doc.blocks)
-          ? doc.blocks.filter(
-              (b): b is ExtractedDocBlock =>
-                Boolean(b && typeof b.text === 'string' && b.text.trim())
-            )
+        const doc = payload.document as Partial<ExtractedDocStructure> & {
+          blocks?: Partial<ExtractedDocBlock>[];
+        };
+        const allowedTypes = new Set<ExtractedDocBlock['type']>([
+          'heading',
+          'subheading',
+          'paragraph',
+          'bullet',
+          'columns',
+          'table',
+          'callout',
+          'divider',
+        ]);
+        const blocks: ExtractedDocBlock[] = Array.isArray(doc.blocks)
+          ? doc.blocks
+              .map((raw): ExtractedDocBlock | null => {
+                if (!raw || typeof raw !== 'object') return null;
+                const type: ExtractedDocBlock['type'] =
+                  raw.type && allowedTypes.has(raw.type) ? raw.type : 'paragraph';
+                const align: ExtractedBlockAlignment | undefined =
+                  raw.align === 'center' || raw.align === 'right' || raw.align === 'left'
+                    ? raw.align
+                    : undefined;
+
+                if (type === 'divider') {
+                  return { type: 'divider', text: '' };
+                }
+                if (type === 'columns') {
+                  const leftLines = Array.isArray(raw.leftLines)
+                    ? raw.leftLines.map((l) => String(l ?? '').trim()).filter(Boolean)
+                    : [];
+                  const rightLines = Array.isArray(raw.rightLines)
+                    ? raw.rightLines.map((l) => String(l ?? '').trim()).filter(Boolean)
+                    : [];
+                  if (leftLines.length === 0 && rightLines.length === 0) return null;
+                  return {
+                    type: 'columns',
+                    text: [...leftLines, ...rightLines].join(' · '),
+                    leftLines,
+                    rightLines,
+                    rightBoxed: Boolean(raw.rightBoxed),
+                  };
+                }
+                if (type === 'table') {
+                  const headers = Array.isArray(raw.headers)
+                    ? raw.headers.map((h) => String(h ?? '').trim())
+                    : [];
+                  const rows = Array.isArray(raw.rows)
+                    ? raw.rows
+                        .filter((r): r is string[] => Array.isArray(r))
+                        .map((r) => r.map((c) => String(c ?? '').trim()))
+                        .filter((r) => r.some(Boolean))
+                    : [];
+                  if (headers.length === 0 && rows.length === 0) return null;
+                  const alignments = Array.isArray(raw.alignments)
+                    ? raw.alignments.map((a): ExtractedBlockAlignment =>
+                        a === 'right' || a === 'center' ? a : 'left'
+                      )
+                    : undefined;
+                  return {
+                    type: 'table',
+                    text: headers.filter(Boolean).join(' | '),
+                    headers,
+                    rows,
+                    alignments,
+                    highlightLastRow: Boolean(raw.highlightLastRow),
+                  };
+                }
+                if (type === 'callout') {
+                  const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+                  const rightText =
+                    typeof raw.rightText === 'string' ? raw.rightText.trim() : '';
+                  if (!text && !rightText) return null;
+                  return {
+                    type: 'callout',
+                    text,
+                    rightText: rightText || undefined,
+                    bold: true,
+                  };
+                }
+                const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+                if (!text) return null;
+                return {
+                  type,
+                  text,
+                  align,
+                  bold: Boolean(raw.bold),
+                };
+              })
+              .filter((b): b is ExtractedDocBlock => b !== null)
           : [];
         if (blocks.length > 0 || (typeof doc.title === 'string' && doc.title.trim())) {
           return {
             title: typeof doc.title === 'string' ? doc.title.trim() : fallbackTitle,
+            subtitle:
+              typeof doc.subtitle === 'string' && doc.subtitle.trim()
+                ? doc.subtitle.trim()
+                : undefined,
+            accentHex:
+              typeof doc.accentHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(doc.accentHex.trim())
+                ? doc.accentHex.trim()
+                : '#0F244D',
             blocks,
           };
         }
@@ -260,22 +382,37 @@ export async function extractDocumentForWord(
   return structured;
 }
 
+function mapDocxAlignment(align?: ExtractedBlockAlignment) {
+  if (align === 'center') return AlignmentType.CENTER;
+  if (align === 'right') return AlignmentType.RIGHT;
+  return AlignmentType.LEFT;
+}
+
+function isNumericCell(val: string): boolean {
+  const clean = val.trim();
+  if (!clean) return false;
+  return /^[+-]?[\d\s.,]+(%|€|\$|FCFA|XOF|F)?$/i.test(clean);
+}
+
 export async function downloadStructuredDocAsWord(
   structure: ExtractedDocStructure,
   sourceFilename: string
 ): Promise<void> {
-  const children: Paragraph[] = [];
+  const accentClean = (structure.accentHex || '#0F244D').replace('#', '').toUpperCase();
+  const safeAccent = /^[0-9A-F]{6}$/.test(accentClean) ? accentClean : '0F244D';
+  const children: Array<Paragraph | Table> = [];
 
   if (structure.title.trim()) {
     children.push(
       new Paragraph({
-        spacing: { after: 180 },
+        alignment: AlignmentType.CENTER,
+        spacing: { after: structure.subtitle?.trim() ? 40 : 140 },
         children: [
           new TextRun({
             text: structure.title.trim(),
             bold: true,
-            size: 36,
-            color: '0F244D',
+            size: 30,
+            color: safeAccent,
             font: 'Calibri',
           }),
         ],
@@ -283,14 +420,322 @@ export async function downloadStructuredDocAsWord(
     );
   }
 
+  if (structure.subtitle?.trim()) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 140 },
+        children: [
+          new TextRun({
+            text: structure.subtitle.trim(),
+            bold: true,
+            size: 20,
+            color: '475569',
+            font: 'Calibri',
+          }),
+        ],
+      })
+    );
+  }
+
+  const thinBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
+  const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+
   for (const block of structure.blocks) {
+    if (block.type === 'divider') {
+      children.push(
+        new Paragraph({
+          spacing: { before: 80, after: 100 },
+          border: {
+            bottom: {
+              color: '94A3B8',
+              space: 1,
+              style: BorderStyle.SINGLE,
+              size: 6,
+            },
+          },
+          children: [],
+        })
+      );
+      continue;
+    }
+
+    if (block.type === 'columns') {
+      const leftLines = block.leftLines || [];
+      const rightLines = block.rightLines || [];
+      children.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: {
+            top: noBorder,
+            bottom: noBorder,
+            left: noBorder,
+            right: noBorder,
+            insideHorizontal: noBorder,
+            insideVertical: noBorder,
+          },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 52, type: WidthType.PERCENTAGE },
+                  verticalAlign: VerticalAlign.TOP,
+                  margins: { top: 60, bottom: 60, left: 40, right: 140 },
+                  borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                  children:
+                    leftLines.length > 0
+                      ? leftLines.map(
+                          (line, i) =>
+                            new Paragraph({
+                              spacing: { after: 35, line: 240 },
+                              children: [
+                                new TextRun({
+                                  text: line,
+                                  bold: i === 0,
+                                  size: i === 0 ? 20 : 18,
+                                  color: i === 0 ? safeAccent : '1E293B',
+                                  font: 'Calibri',
+                                }),
+                              ],
+                            })
+                        )
+                      : [new Paragraph({ children: [] })],
+                }),
+                new TableCell({
+                  width: { size: 48, type: WidthType.PERCENTAGE },
+                  verticalAlign: VerticalAlign.TOP,
+                  margins: { top: 80, bottom: 80, left: 140, right: 120 },
+                  shading: block.rightBoxed
+                    ? { fill: 'F1F5F9', type: ShadingType.CLEAR, color: 'auto' }
+                    : undefined,
+                  borders: block.rightBoxed
+                    ? {
+                        top: thinBorder,
+                        bottom: thinBorder,
+                        left: thinBorder,
+                        right: thinBorder,
+                      }
+                    : { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                  children:
+                    rightLines.length > 0
+                      ? rightLines.map(
+                          (line, i) =>
+                            new Paragraph({
+                              alignment: block.rightBoxed ? AlignmentType.LEFT : AlignmentType.RIGHT,
+                              spacing: { after: 35, line: 240 },
+                              children: [
+                                new TextRun({
+                                  text: line,
+                                  bold: i === 0,
+                                  size: i === 0 ? 20 : 18,
+                                  color: i === 0 ? safeAccent : '1E293B',
+                                  font: 'Calibri',
+                                }),
+                              ],
+                            })
+                        )
+                      : [new Paragraph({ children: [] })],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+      children.push(new Paragraph({ spacing: { after: 80 }, children: [] }));
+      continue;
+    }
+
+    if (block.type === 'table') {
+      const headers = block.headers || [];
+      const rows = block.rows || [];
+      const colCount = Math.max(
+        headers.length,
+        ...rows.map((r) => r.length),
+        1
+      );
+      const alignments: ExtractedBlockAlignment[] = Array.from({ length: colCount }, (_, idx) => {
+        if (block.alignments?.[idx]) return block.alignments[idx];
+        const sampleVals = rows.map((r) => r[idx] || '').filter(Boolean);
+        if (sampleVals.length > 0 && sampleVals.every((v) => isNumericCell(v))) {
+          return 'right';
+        }
+        return 'left';
+      });
+
+      const tableRows: TableRow[] = [];
+
+      if (headers.length > 0) {
+        tableRows.push(
+          new TableRow({
+            tableHeader: true,
+            children: Array.from({ length: colCount }, (_, cIdx) => {
+              const cellText = headers[cIdx] || '';
+              return new TableCell({
+                shading: { fill: 'EEF3FA', type: ShadingType.CLEAR, color: 'auto' },
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 65, bottom: 65, left: 70, right: 70 },
+                borders: {
+                  top: thinBorder,
+                  bottom: { style: BorderStyle.SINGLE, size: 8, color: safeAccent },
+                  left: thinBorder,
+                  right: thinBorder,
+                },
+                children: [
+                  new Paragraph({
+                    alignment: mapDocxAlignment(alignments[cIdx]),
+                    spacing: { after: 0 },
+                    children: [
+                      new TextRun({
+                        text: cellText,
+                        bold: true,
+                        size: colCount >= 6 ? 15 : 17,
+                        color: safeAccent,
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              });
+            }),
+          })
+        );
+      }
+
+      rows.forEach((row, rIdx) => {
+        const isHighlighted = Boolean(block.highlightLastRow && rIdx === rows.length - 1);
+        const isStriped = !isHighlighted && rIdx % 2 === 1;
+        tableRows.push(
+          new TableRow({
+            children: Array.from({ length: colCount }, (_, cIdx) => {
+              const cellText = row[cIdx] || '';
+              return new TableCell({
+                shading: isHighlighted
+                  ? { fill: 'E2E8F0', type: ShadingType.CLEAR, color: 'auto' }
+                  : isStriped
+                  ? { fill: 'F8FAFC', type: ShadingType.CLEAR, color: 'auto' }
+                  : undefined,
+                verticalAlign: VerticalAlign.CENTER,
+                margins: { top: 50, bottom: 50, left: 70, right: 70 },
+                borders: {
+                  top: thinBorder,
+                  bottom: thinBorder,
+                  left: thinBorder,
+                  right: thinBorder,
+                },
+                children: [
+                  new Paragraph({
+                    alignment: mapDocxAlignment(alignments[cIdx]),
+                    spacing: { after: 0 },
+                    children: [
+                      new TextRun({
+                        text: cellText,
+                        bold: isHighlighted,
+                        size: colCount >= 6 ? 15 : 17,
+                        color: isHighlighted ? safeAccent : '1E293B',
+                        font: 'Calibri',
+                      }),
+                    ],
+                  }),
+                ],
+              });
+            }),
+          })
+        );
+      });
+
+      if (tableRows.length > 0) {
+        children.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: tableRows,
+          })
+        );
+        children.push(new Paragraph({ spacing: { after: 90 }, children: [] }));
+      }
+      continue;
+    }
+
+    if (block.type === 'callout') {
+      children.push(
+        new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: block.rightText ? 65 : 100, type: WidthType.PERCENTAGE },
+                  shading: { fill: 'EEF3FA', type: ShadingType.CLEAR, color: 'auto' },
+                  margins: { top: 80, bottom: 80, left: 120, right: 120 },
+                  borders: {
+                    top: { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                    bottom: { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                    left: { style: BorderStyle.SINGLE, size: 12, color: safeAccent },
+                    right: block.rightText
+                      ? noBorder
+                      : { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                  },
+                  children: [
+                    new Paragraph({
+                      spacing: { after: 0 },
+                      children: [
+                        new TextRun({
+                          text: block.text.trim(),
+                          bold: true,
+                          size: 22,
+                          color: safeAccent,
+                          font: 'Calibri',
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                ...(block.rightText
+                  ? [
+                      new TableCell({
+                        width: { size: 35, type: WidthType.PERCENTAGE },
+                        shading: { fill: 'EEF3FA', type: ShadingType.CLEAR, color: 'auto' },
+                        margins: { top: 80, bottom: 80, left: 80, right: 120 },
+                        borders: {
+                          top: { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                          bottom: { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                          left: noBorder,
+                          right: { style: BorderStyle.SINGLE, size: 6, color: safeAccent },
+                        },
+                        children: [
+                          new Paragraph({
+                            alignment: AlignmentType.RIGHT,
+                            spacing: { after: 0 },
+                            children: [
+                              new TextRun({
+                                text: block.rightText.trim(),
+                                bold: true,
+                                size: 22,
+                                color: '1D4ED8',
+                                font: 'Calibri',
+                              }),
+                            ],
+                          }),
+                        ],
+                      }),
+                    ]
+                  : []),
+              ],
+            }),
+          ],
+        })
+      );
+      children.push(new Paragraph({ spacing: { after: 90 }, children: [] }));
+      continue;
+    }
+
     const cleanText = block.text.trim();
     if (!cleanText) continue;
 
     if (block.type === 'heading') {
       children.push(
         new Paragraph({
-          spacing: { before: 240, after: 100 },
+          alignment: mapDocxAlignment(block.align),
+          spacing: { before: 160, after: 80 },
           border: {
             bottom: {
               color: 'CBD5E1',
@@ -303,8 +748,8 @@ export async function downloadStructuredDocAsWord(
             new TextRun({
               text: cleanText,
               bold: true,
-              size: 26,
-              color: '1D4ED8',
+              size: 23,
+              color: safeAccent,
               font: 'Calibri',
             }),
           ],
@@ -313,12 +758,13 @@ export async function downloadStructuredDocAsWord(
     } else if (block.type === 'subheading') {
       children.push(
         new Paragraph({
-          spacing: { before: 160, after: 60 },
+          alignment: mapDocxAlignment(block.align),
+          spacing: { before: 120, after: 50 },
           children: [
             new TextRun({
               text: cleanText,
               bold: true,
-              size: 22,
+              size: 20,
               color: '0F172A',
               font: 'Calibri',
             }),
@@ -329,11 +775,11 @@ export async function downloadStructuredDocAsWord(
       children.push(
         new Paragraph({
           bullet: { level: 0 },
-          spacing: { after: 60, line: 276 },
+          spacing: { after: 50, line: 255 },
           children: [
             new TextRun({
               text: cleanText.replace(/^[-•*]\s*/, ''),
-              size: 21,
+              size: 19,
               color: '1E293B',
               font: 'Calibri',
             }),
@@ -343,11 +789,13 @@ export async function downloadStructuredDocAsWord(
     } else {
       children.push(
         new Paragraph({
-          spacing: { after: 110, line: 276 },
+          alignment: mapDocxAlignment(block.align),
+          spacing: { after: 75, line: 255 },
           children: [
             new TextRun({
               text: cleanText,
-              size: 21,
+              bold: Boolean(block.bold),
+              size: 19,
               color: '1E293B',
               font: 'Calibri',
             }),
@@ -360,7 +808,7 @@ export async function downloadStructuredDocAsWord(
   if (children.length === 0) {
     children.push(
       new Paragraph({
-        children: [new TextRun({ text: ' ', size: 21, font: 'Calibri' })],
+        children: [new TextRun({ text: ' ', size: 20, font: 'Calibri' })],
       })
     );
   }
@@ -370,7 +818,7 @@ export async function downloadStructuredDocAsWord(
       {
         properties: {
           page: {
-            margin: { top: 1080, right: 1080, bottom: 1080, left: 1080 },
+            margin: { top: 680, right: 680, bottom: 680, left: 680 },
           },
         },
         children,
@@ -380,6 +828,92 @@ export async function downloadStructuredDocAsWord(
 
   const blob = await Packer.toBlob(wordDoc);
   triggerBlobDownload(blob, `${stripExtension(sourceFilename)}.docx`);
+}
+
+function dataUrlToUint8Array(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+/**
+ * Creates a 100% visually identical Word (.docx) file by rendering each PDF page (or image)
+ * at crisp resolution and embedding it edge-to-edge on full A4 pages — keeping logos, stamps,
+ * exact table grids, and signatures untouched.
+ */
+export async function downloadExactVisualDocAsWord(
+  file: File,
+  sourceFilename: string
+): Promise<number> {
+  const isPdf =
+    file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+  const pageImages: Array<{ bytes: Uint8Array; width: number; height: number; type: 'png' | 'jpg' }> = [];
+
+  if (isPdf) {
+    const rendered = await renderPdfToImages(file, 'png', 2.0);
+    for (const pg of rendered) {
+      pageImages.push({
+        bytes: dataUrlToUint8Array(pg.dataUrl),
+        width: pg.width,
+        height: pg.height,
+        type: 'png',
+      });
+    }
+  } else {
+    const loaded = await loadImageForPdf(file);
+    if (loaded.jpgBytes) {
+      pageImages.push({
+        bytes: loaded.jpgBytes,
+        width: loaded.width,
+        height: loaded.height,
+        type: 'jpg',
+      });
+    }
+  }
+
+  if (pageImages.length === 0) {
+    throw new Error('Could not render document pages.');
+  }
+
+  // Fit inside A4 content box in pixels (~740 x 1060 at 96dpi with minimal 0.2in margins)
+  const maxW = 755;
+  const maxH = 1075;
+
+  const sections = pageImages.map((pg) => {
+    const ratio = Math.min(maxW / pg.width, maxH / pg.height);
+    const drawW = Math.max(100, Math.round(pg.width * ratio));
+    const drawH = Math.max(100, Math.round(pg.height * ratio));
+    return {
+      properties: {
+        page: {
+          margin: { top: 240, right: 240, bottom: 240, left: 240 },
+        },
+      },
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 0, after: 0 },
+          children: [
+            new ImageRun({
+              type: pg.type,
+              data: pg.bytes,
+              transformation: { width: drawW, height: drawH },
+            }),
+          ],
+        }),
+      ],
+    };
+  });
+
+  const wordDoc = new Document({ sections });
+  const blob = await Packer.toBlob(wordDoc);
+  triggerBlobDownload(blob, `${stripExtension(sourceFilename)}-exact.docx`);
+  return pageImages.length;
 }
 
 // 2. PDF -> PNG / JPG Images (100% browser-side using pdfjs-dist)
