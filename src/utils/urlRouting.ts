@@ -20,6 +20,8 @@ export type PublicFeatureSlug =
 export type PublicPageRoute =
   | { kind: 'features' }
   | { kind: 'feature-detail'; slug: PublicFeatureSlug }
+  | { kind: 'templates' }
+  | { kind: 'template-detail'; slug: string }
   | { kind: 'pricing' }
   | { kind: 'resources' }
   | { kind: 'about' }
@@ -55,13 +57,13 @@ const PATH_TO_VIEW: Record<string, StudioView> = {
   '/library': 'library',
   '/dashboard': 'library',
   '/app/dashboard': 'library',
+  '/app/library': 'documents',
   '/documents': 'documents',
   '/app/documents': 'documents',
   '/app/recent': 'documents',
   '/app/starred': 'documents',
   '/app/shared': 'documents',
   '/app/trash': 'documents',
-  '/templates': 'templates',
   '/app/templates': 'templates',
   '/cv': 'editor',
   '/cv/edit': 'editor',
@@ -128,6 +130,10 @@ export function publicPageToPath(page: PublicPageRoute): string {
       return '/features';
     case 'feature-detail':
       return `/features/${page.slug}`;
+    case 'templates':
+      return '/templates';
+    case 'template-detail':
+      return `/templates/${page.slug}`;
     case 'pricing':
       return '/pricing';
     case 'resources':
@@ -150,6 +156,12 @@ export function parsePublicPage(pathname: string): PublicPageRoute | null {
       return { kind: 'feature-detail', slug };
     }
     return { kind: 'features' };
+  }
+  if (norm === '/templates') return { kind: 'templates' };
+  if (norm.startsWith('/templates/')) {
+    const slug = norm.slice('/templates/'.length).trim();
+    if (slug) return { kind: 'template-detail', slug };
+    return { kind: 'templates' };
   }
   if (norm === '/pricing') return { kind: 'pricing' };
   if (norm === '/resources' || norm === '/help' || norm === '/blog') {

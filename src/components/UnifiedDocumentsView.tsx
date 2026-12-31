@@ -2,18 +2,22 @@ import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
   CheckSquare,
+  ChevronDown,
   Clock,
   Copy,
   FileEdit,
+  FileSpreadsheet,
   FileText,
   Folder,
   FolderInput,
   FolderPlus,
+  Info,
   LayoutGrid,
   List,
   Mail,
   Pencil,
   Plus,
+  Receipt,
   RotateCcw,
   Search,
   Share2,
@@ -21,6 +25,7 @@ import {
   Star,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { UILocale } from '../types/cv';
 import {
@@ -44,6 +49,9 @@ export interface UnifiedDocumentsViewProps {
   onCreateCv: () => void;
   onCreateLetter: () => void;
   onOpenWordEditor: () => void;
+  onOpenPdfStudio?: () => void;
+  onOpenInvoiceStudio?: () => void;
+  onOpenTemplates?: () => void;
   onUploadFile: () => void;
   onOpenItem: (id: string, kind: LibraryDocKind) => void;
   onDuplicateItem: (id: string, kind: LibraryDocKind) => void;
@@ -67,6 +75,9 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
   onCreateCv,
   onCreateLetter,
   onOpenWordEditor,
+  onOpenPdfStudio,
+  onOpenInvoiceStudio,
+  onOpenTemplates,
   onUploadFile,
   onOpenItem,
   onDuplicateItem,
@@ -88,6 +99,8 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   // Dialogs
+  const [newDocMenuOpen, setNewDocMenuOpen] = useState(false);
+  const [detailsItem, setDetailsItem] = useState<UnifiedLibraryItem | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [moveModalIds, setMoveModalIds] = useState<string[] | null>(null);
@@ -246,17 +259,143 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
                 <Upload className="w-3.5 h-3.5 text-blue-600" />
                 <span>{isFr ? 'Importer' : 'Upload'}</span>
               </button>
-              <button
-                type="button"
-                onClick={onCreateCv}
-                className="h-9 px-4 rounded-full bg-[#071738] dark:bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{isFr ? 'Nouveau document' : 'New document'}</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNewDocMenuOpen((o) => !o)}
+                  className="h-9 px-4 rounded-full bg-[#092D64] dark:bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isFr ? 'Nouveau document' : 'New document'}</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+                {newDocMenuOpen && (
+                  <>
+                    <div
+                      onClick={() => setNewDocMenuOpen(false)}
+                      className="fixed inset-0 z-30"
+                      aria-hidden="true"
+                    />
+                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-1.5 z-40 space-y-0.5">
+                      {[
+                        {
+                          label: isFr ? 'Document Word vierge' : 'Blank Word document',
+                          icon: FileEdit,
+                          action: onOpenWordEditor,
+                        },
+                        {
+                          label: isFr ? 'Projet PDF / OCR' : 'PDF / OCR project',
+                          icon: FileSpreadsheet,
+                          action: onOpenPdfStudio || onOpenWordEditor,
+                        },
+                        {
+                          label: isFr ? 'Créer un CV' : 'Create CV',
+                          icon: Briefcase,
+                          action: onCreateCv,
+                        },
+                        {
+                          label: isFr ? 'Créer une lettre' : 'Create letter',
+                          icon: Mail,
+                          action: onCreateLetter,
+                        },
+                        {
+                          label: isFr ? 'Créer une facture' : 'Create invoice',
+                          icon: Receipt,
+                          action: onOpenInvoiceStudio || onOpenWordEditor,
+                        },
+                        {
+                          label: isFr ? 'Partir d’un modèle' : 'Start from template',
+                          icon: LayoutGrid,
+                          action: onOpenTemplates || onCreateCv,
+                        },
+                      ].map((entry) => {
+                        const Icon = entry.icon;
+                        return (
+                          <button
+                            key={entry.label}
+                            type="button"
+                            onClick={() => {
+                              setNewDocMenuOpen(false);
+                              entry.action();
+                            }}
+                            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-[#14233B] dark:text-slate-100 hover:bg-[#EEF3FA] dark:hover:bg-slate-800 flex items-center gap-2.5 text-left"
+                          >
+                            <Icon className="w-4 h-4 text-[#2463EB] shrink-0" />
+                            <span>{entry.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>
+      </div>
+
+      {/* 4 KPI Summary Cards (All Documents · Starred · Folders · Trash) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          {
+            label: isFr ? 'Tous les documents' : 'All documents',
+            count: liveItems.length,
+            icon: FileText,
+            onClick: () => {
+              setFilterView('all');
+              setActiveFolderId(null);
+            },
+          },
+          {
+            label: isFr ? 'Favoris' : 'Starred',
+            count: liveItems.filter((i) => i.starred).length,
+            icon: Star,
+            onClick: () => {
+              setFilterView('starred');
+              setActiveFolderId(null);
+            },
+          },
+          {
+            label: isFr ? 'Dossiers' : 'Folders',
+            count: folders.length,
+            icon: Folder,
+            onClick: () => {
+              setFilterView('all');
+              setActiveFolderId(null);
+            },
+          },
+          {
+            label: isFr ? 'Corbeille' : 'Trash',
+            count: trashItems.length,
+            icon: Trash2,
+            onClick: () => {
+              setFilterView('trash');
+              setActiveFolderId(null);
+            },
+          },
+        ].map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={kpi.onClick}
+              className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-[#2463EB] px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
+            >
+              <div>
+                <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {kpi.label}
+                </div>
+                <div className="font-mono text-xl font-extrabold text-[#092D64] dark:text-white mt-0.5">
+                  {kpi.count}
+                </div>
+              </div>
+              <span className="w-9 h-9 rounded-lg bg-[#EEF3FA] dark:bg-slate-800 text-[#2463EB] dark:text-sky-400 flex items-center justify-center shrink-0">
+                <Icon className="w-4 h-4" />
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Toolbar: Search, View Toggle, Sort, Multi-Select */}
@@ -715,6 +854,14 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
                           <div className="flex items-center gap-0.5">
                             <button
                               type="button"
+                              title={isFr ? 'Détails du document' : 'View details'}
+                              onClick={() => setDetailsItem(item)}
+                              className="w-7 h-7 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center justify-center"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
                               title={isFr ? 'Renommer' : 'Rename'}
                               onClick={() =>
                                 setRenameTarget({
@@ -1013,6 +1160,73 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Document Details Modal */}
+      {detailsItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setDetailsItem(null)}
+          className="fixed inset-0 z-[70] bg-[#06132E]/55 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[#092D64] dark:text-white truncate">
+                {detailsItem.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDetailsItem(null)}
+                className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <dl className="space-y-2 text-xs">
+              <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                <dt className="text-slate-500">{isFr ? 'Format' : 'Format'}</dt>
+                <dd className="font-bold uppercase">{detailsItem.kind}</dd>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                <dt className="text-slate-500">{isFr ? 'Taille' : 'Size'}</dt>
+                <dd className="font-mono font-bold">{formatBytesCompact(detailsItem.sizeBytes)}</dd>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
+                <dt className="text-slate-500">{isFr ? 'Dossier' : 'Folder'}</dt>
+                <dd className="font-bold">
+                  {detailsItem.folderId
+                    ? folderNameById.get(detailsItem.folderId) || '—'
+                    : isFr
+                    ? 'Racine'
+                    : 'Root'}
+                </dd>
+              </div>
+              <div className="flex justify-between py-1">
+                <dt className="text-slate-500">{isFr ? 'Dernière modification' : 'Last modified'}</dt>
+                <dd className="font-mono">
+                  {new Date(detailsItem.updatedAt).toLocaleString(isFr ? 'fr-FR' : 'en-US')}
+                </dd>
+              </div>
+            </dl>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = detailsItem;
+                  setDetailsItem(null);
+                  onOpenItem(target.id, target.kind);
+                }}
+                className="h-9 px-4 rounded-lg bg-[#092D64] text-white text-xs font-bold"
+              >
+                {isFr ? 'Ouvrir dans l’éditeur' : 'Open in editor'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

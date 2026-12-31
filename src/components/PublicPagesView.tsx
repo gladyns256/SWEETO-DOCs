@@ -21,6 +21,8 @@ import { UILocale } from '../types/cv';
 import { AppTheme } from '../utils/theme';
 import { PublicFeatureSlug, PublicPageRoute } from '../utils/urlRouting';
 import { PublicSiteLayout } from './PublicSiteLayout';
+import { TemplatesMarketplaceView } from './TemplatesMarketplaceView';
+import { MarketplaceTemplate } from '../data/marketplaceTemplates';
 import {
   PASS_24H_PRICE_FCFA,
   PRO_MONTHLY_PRICE_FCFA,
@@ -33,6 +35,7 @@ interface PublicPagesViewProps {
   locale: UILocale;
   theme: AppTheme;
   isAuthenticated: boolean;
+  proUnlocked?: boolean;
   onGoHome: () => void;
   onNavigatePublic: (page: PublicPageRoute) => void;
   onOpenTemplates: () => void;
@@ -41,6 +44,8 @@ interface PublicPagesViewProps {
   onToggleLocale: () => void;
   onToggleTheme: () => void;
   onLaunchStudio: (slug: PublicFeatureSlug) => void;
+  onUseMarketplaceTemplate?: (tpl: MarketplaceTemplate) => void;
+  onOpenTemplateExtractor?: () => void;
 }
 
 interface FeatureDetailContent {
@@ -312,6 +317,7 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
   locale,
   theme,
   isAuthenticated,
+  proUnlocked = false,
   onGoHome,
   onNavigatePublic,
   onOpenTemplates,
@@ -320,6 +326,8 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
   onToggleLocale,
   onToggleTheme,
   onLaunchStudio,
+  onUseMarketplaceTemplate,
+  onOpenTemplateExtractor,
 }) => {
   const isFr = locale === 'fr';
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
@@ -332,6 +340,31 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
   const allFeatures = Object.values(FEATURE_CATALOG);
 
   const renderContent = () => {
+    // 0. PUBLIC TEMPLATES MARKETPLACE (/templates & /templates/:slug)
+    if (page.kind === 'templates' || page.kind === 'template-detail') {
+      return (
+        <TemplatesMarketplaceView
+          locale={locale}
+          selectedSlug={page.kind === 'template-detail' ? page.slug : null}
+          isAppMode={false}
+          proUnlocked={proUnlocked}
+          onSelectTemplateSlug={(slug) =>
+            onNavigatePublic(
+              slug ? { kind: 'template-detail', slug } : { kind: 'templates' }
+            )
+          }
+          onUseTemplate={(tpl) => {
+            if (onUseMarketplaceTemplate) {
+              onUseMarketplaceTemplate(tpl);
+            } else {
+              onOpenDashboard();
+            }
+          }}
+          onOpenTemplateExtractor={onOpenTemplateExtractor}
+        />
+      );
+    }
+
     // 1. FEATURES OVERVIEW (/features)
     if (page.kind === 'features') {
       return (

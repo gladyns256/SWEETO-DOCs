@@ -87,6 +87,7 @@ export interface DocumentEditorSeed {
   file?: File | null;
   structure?: ExtractedDocStructure | null;
   sourceFilename?: string;
+  initialWordDocument?: EditableDocument | null;
 }
 
 interface DocumentEditorModalProps {
@@ -520,8 +521,18 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       }
       return;
     }
+    if (seed.initialWordDocument) {
+      setActiveDraftId(`st_${Date.now()}`);
+      setDoc(seed.initialWordDocument);
+      setHistoryPast([]);
+      setHistoryFuture([]);
+      setSelectedBlockId(seed.initialWordDocument.blocks[0]?.id ?? null);
+      setViewMode('word');
+      return;
+    }
     if (seed.mode === 'word') {
       const blank = createBlankDocument(isFr);
+      setActiveDraftId(`st_${Date.now()}`);
       setDoc(blank);
       setSelectedBlockId(blank.blocks[0]?.id ?? null);
       setViewMode('word');

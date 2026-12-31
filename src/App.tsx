@@ -49,6 +49,9 @@ import {
   UnifiedDocumentsView,
 } from './components/UnifiedDocumentsView';
 import { PublicPagesView } from './components/PublicPagesView';
+import { TemplatesMarketplaceView } from './components/TemplatesMarketplaceView';
+import { MarketplaceTemplate } from './data/marketplaceTemplates';
+import { createBlockId } from './utils/documentEditor';
 import {
   parseAppRoute,
   PublicFeatureSlug,
@@ -2990,6 +2993,51 @@ export default function App() {
     );
   };
 
+  const [selectedTemplateSlug, setSelectedTemplateSlug] = useState<string | null>(null);
+
+  const handleUseMarketplaceTemplate = (tpl: MarketplaceTemplate) => {
+    setActivePublicPage(null);
+    setSelectedTemplateSlug(null);
+    if (tpl.editorTarget === 'cv-profession' && tpl.sourceRefId) {
+      const preset = ALL_PROFESSION_TEMPLATES.find((p) => p.id === tpl.sourceRefId);
+      if (preset) {
+        handleCreateFromProfession(preset);
+        return;
+      }
+      handleCreateBlank();
+      return;
+    }
+    if (tpl.editorTarget === 'cover-letter' && tpl.sourceRefId) {
+      handleCreateLetter(tpl.sourceRefId as CoverLetterTemplateId);
+      return;
+    }
+    if (tpl.editorTarget === 'smart-letter') {
+      setSmartLetterStudioOpen(true);
+      return;
+    }
+    if (tpl.editorTarget === 'invoice') {
+      setInvoiceStudioOpen(true);
+      return;
+    }
+    // Word document template — clone fresh blocks into Word Editor (never mutates original)
+    const isFrNow = locale === 'fr';
+    const title = isFrNow ? tpl.titleFr : tpl.titleEn;
+    setDocEditorSeed({
+      mode: 'word',
+      initialWordDocument: {
+        title,
+        sourceFilename: `${tpl.slug}.docx`,
+        paperSize: tpl.pageSize === 'US Letter' ? 'letter' : 'a4',
+        fontStyle: 'sans',
+        accentHex: tpl.accentHex || '#2463EB',
+        blocks: (tpl.wordSeedBlocks || []).map((b) => ({
+          ...b,
+          id: createBlockId(),
+        })),
+      },
+    });
+  };
+
   const handleShellSelectNav = (nav: ShellNavId) => {
     if (nav === 'dashboard') {
       navigateTo('library');
@@ -3009,14 +3057,15 @@ export default function App() {
       setDocsFilterView('trash');
       navigateTo('documents');
     } else if (nav === 'templates') {
-      openTemplatesPage('professions');
+      setSelectedTemplateSlug(null);
+      navigateTo('templates');
     } else if (nav === 'settings') {
       navigateTo('profile');
     }
   };
 
-  const isShellView = view === 'library' || view === 'documents';
-  const isHubView = view === 'templates' || view === 'letters';
+  const isShellView = view === 'library' || view === 'documents' || view === 'templates';
+  const isHubView = view === 'letters';
   const isProfileView = view === 'profile';
   const isCenteredBar = isHubView || isProfileView;
   const isLetterView = view === 'letter-editor' || view === 'letter-preview';
@@ -3486,13 +3535,14 @@ export default function App() {
 
         {/* Main Workspace Body */}
         <main className="flex-1 min-h-0 relative">
-          {/* DEDICATED PUBLIC PAGES (/features, /features/:slug, /pricing, /resources, /about, /contact, /privacy, /terms, /cookies, /security) */}
+          {/* DEDICATED PUBLIC PAGES (/features, /features/:slug, /templates, /templates/:slug, /pricing, /resources, /about, /contact, /privacy, /terms, /cookies, /security) */}
           {view === 'landing' && activePublicPage && (
             <PublicPagesView
               page={activePublicPage}
               locale={locale}
               theme={theme}
               isAuthenticated={Boolean(authUser)}
+              proUnlocked={proUnlocked}
               onGoHome={() => {
                 setActivePublicPage(null);
                 try {
@@ -3504,7 +3554,7 @@ export default function App() {
                 }
               }}
               onNavigatePublic={navigateToPublicPage}
-              onOpenTemplates={() => openTemplatesPage('professions')}
+              onOpenTemplates={() => navigateToPublicPage({ kind: 'templates' })}
               onOpenDashboard={() => navigateTo('library')}
               onOpenAuth={openAuth}
               onToggleLocale={handleToggleLocale}
@@ -3523,6 +3573,8 @@ export default function App() {
                   setHeadshotModalOpen(true);
                 }
               }}
+              onUseMarketplaceTemplate={handleUseMarketplaceTemplate}
+              onOpenTemplateExtractor={() => openTemplateExtractor('cv')}
             />
           )}
 
@@ -3624,7 +3676,7 @@ export default function App() {
             />
           )}
 
-          {/* UNIFIED APP SHELL: Page 2 (/app/dashboard) & Page 3 (/app/documents) */}
+          {/* UNIFIED APP SHELL: Page 2 (/app/dashboard), Page 3 (/app/library & /app/documents), & In-App Templates (/app/templates) */}
           {isShellView && (
             <AppShell
               locale={locale}
@@ -3632,6 +3684,8 @@ export default function App() {
               activeNav={
                 view === 'library'
                   ? 'dashboard'
+                  : view === 'templates'
+                  ? 'templates'
                   : docsFilterView === 'recent'
                   ? 'recent'
                   : docsFilterView === 'starred'
@@ -3647,13 +3701,17 @@ export default function App() {
                   ? locale === 'fr'
                     ? 'Tableau de bord'
                     : 'Dashboard'
+                  : view === 'templates'
+                  ? locale === 'fr'
+                    ? 'Bibliothèque de modèles'
+                    : 'Templates Marketplace'
                   : docsFilterView === 'trash'
                   ? locale === 'fr'
                     ? 'Corbeille'
                     : 'Trash'
                   : locale === 'fr'
-                  ? 'Mes Documents'
-                  : 'My Documents'
+                  ? 'Bibliothèque · Mes Documents'
+                  : 'Library · My Documents'
               }
               workspaceName={
                 workspaceMode === 'business'
@@ -3730,6 +3788,16 @@ export default function App() {
                   onMoveToTrash={(id) => handleMoveItemsToTrash([id])}
                   onOpenPricing={() => setUnlockModal({ open: true, reason: 'plans' })}
                 />
+              ) : view === 'templates' ? (
+                <TemplatesMarketplaceView
+                  locale={locale}
+                  selectedSlug={selectedTemplateSlug}
+                  isAppMode
+                  proUnlocked={proUnlocked}
+                  onSelectTemplateSlug={setSelectedTemplateSlug}
+                  onUseTemplate={handleUseMarketplaceTemplate}
+                  onOpenTemplateExtractor={() => openTemplateExtractor('cv')}
+                />
               ) : (
                 <UnifiedDocumentsView
                   locale={locale}
@@ -3740,7 +3808,13 @@ export default function App() {
                   onChangeSearchQuery={setShellSearchQuery}
                   onCreateCv={() => handleCreateBlank()}
                   onCreateLetter={() => handleCreateLetter()}
-                  onOpenWordEditor={() => setDocEditorSeed({ mode: 'hub' })}
+                  onOpenWordEditor={() => setDocEditorSeed({ mode: 'word' })}
+                  onOpenPdfStudio={() => setDocEditorSeed({ mode: 'hub' })}
+                  onOpenInvoiceStudio={() => setInvoiceStudioOpen(true)}
+                  onOpenTemplates={() => {
+                    setSelectedTemplateSlug(null);
+                    navigateTo('templates');
+                  }}
                   onUploadFile={() => setDocEditorSeed({ mode: 'hub' })}
                   onOpenItem={handleOpenLibraryItem}
                   onDuplicateItem={handleDuplicateLibraryItem}
