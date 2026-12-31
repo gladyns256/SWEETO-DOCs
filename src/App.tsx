@@ -48,7 +48,14 @@ import {
   DocumentsFilterView,
   UnifiedDocumentsView,
 } from './components/UnifiedDocumentsView';
-import { parseAppRoute, viewToPath } from './utils/urlRouting';
+import { PublicPagesView } from './components/PublicPagesView';
+import {
+  parseAppRoute,
+  PublicFeatureSlug,
+  PublicPageRoute,
+  publicPageToPath,
+  viewToPath,
+} from './utils/urlRouting';
 import { applyTheme, AppTheme, getStoredTheme } from './utils/theme';
 import {
   buildUnifiedLibraryItems,
@@ -391,7 +398,12 @@ export default function App() {
   const [theme, setTheme] = useState<AppTheme>(() => getStoredTheme());
   const [workspaceMode, setWorkspaceMode] = useState<'personal' | 'business'>('personal');
   const [shellSearchQuery, setShellSearchQuery] = useState('');
-  const [docsFilterView, setDocsFilterView] = useState<DocumentsFilterView>('all');
+  const [docsFilterView, setDocsFilterView] = useState<DocumentsFilterView>(
+    () => parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/').docsSubfilter || 'all'
+  );
+  const [activePublicPage, setActivePublicPage] = useState<PublicPageRoute | null>(
+    () => parseAppRoute(typeof window !== 'undefined' ? window.location.pathname : '/').publicPage
+  );
   const [libraryMeta, setLibraryMeta] = useState<LibraryMetaState>(() =>
     loadLibraryMeta(currentUserId)
   );
@@ -466,6 +478,7 @@ export default function App() {
   const view = navState.current;
 
   const navigateTo = useCallback((nextView: StudioView) => {
+    setActivePublicPage(null);
     setNavState((prev) => {
       if (prev.current === nextView) return prev;
       try {
@@ -483,9 +496,24 @@ export default function App() {
     });
   }, []);
 
+  const navigateToPublicPage = useCallback((page: PublicPageRoute) => {
+    setActivePublicPage(page);
+    setNavState((prev) => ({ current: 'landing', history: [...prev.history.slice(-19), prev.current] }));
+    try {
+      const nextPath = publicPageToPath(page);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({ publicPage: page }, '', nextPath);
+      }
+    } catch {
+      // Ignore history API restrictions
+    }
+  }, []);
+
   useEffect(() => {
     const handlePopState = () => {
       const parsed = parseAppRoute(window.location.pathname);
+      setActivePublicPage(parsed.publicPage);
+      if (parsed.docsSubfilter) setDocsFilterView(parsed.docsSubfilter);
       setNavState((prev) =>
         prev.current === parsed.view ? prev : { current: parsed.view, history: prev.history }
       );
@@ -3458,8 +3486,48 @@ export default function App() {
 
         {/* Main Workspace Body */}
         <main className="flex-1 min-h-0 relative">
-          {/* PUBLIC LANDING HOME PAGE */}
-          {view === 'landing' && (
+          {/* DEDICATED PUBLIC PAGES (/features, /features/:slug, /pricing, /resources, /about, /contact, /privacy, /terms, /cookies, /security) */}
+          {view === 'landing' && activePublicPage && (
+            <PublicPagesView
+              page={activePublicPage}
+              locale={locale}
+              theme={theme}
+              isAuthenticated={Boolean(authUser)}
+              onGoHome={() => {
+                setActivePublicPage(null);
+                try {
+                  if (window.location.pathname !== '/') {
+                    window.history.pushState({ view: 'landing' }, '', '/');
+                  }
+                } catch {
+                  // Ignore
+                }
+              }}
+              onNavigatePublic={navigateToPublicPage}
+              onOpenTemplates={() => openTemplatesPage('professions')}
+              onOpenDashboard={() => navigateTo('library')}
+              onOpenAuth={openAuth}
+              onToggleLocale={handleToggleLocale}
+              onToggleTheme={handleToggleTheme}
+              onLaunchStudio={(slug: PublicFeatureSlug) => {
+                setActivePublicPage(null);
+                if (slug === 'word-editor' || slug === 'pdf-editor' || slug === 'ai-assistant') {
+                  setDocEditorSeed({ mode: 'hub' });
+                } else if (slug === 'cv-builder') {
+                  handleCreateBlank();
+                } else if (slug === 'invoice-generator') {
+                  setInvoiceStudioOpen(true);
+                } else if (slug === 'document-converter') {
+                  setConverterTool('pdf-to-word');
+                } else if (slug === 'photo-editor') {
+                  setHeadshotModalOpen(true);
+                }
+              }}
+            />
+          )}
+
+          {/* PUBLIC LANDING HOME PAGE (/) */}
+          {view === 'landing' && !activePublicPage && (
             <HomeLandingPage
               locale={locale}
               theme={theme}

@@ -8,9 +8,31 @@ export type StudioModalDeepLink =
   | 'passport-photo'
   | null;
 
+export type PublicFeatureSlug =
+  | 'word-editor'
+  | 'pdf-editor'
+  | 'cv-builder'
+  | 'invoice-generator'
+  | 'document-converter'
+  | 'ai-assistant'
+  | 'photo-editor';
+
+export type PublicPageRoute =
+  | { kind: 'features' }
+  | { kind: 'feature-detail'; slug: PublicFeatureSlug }
+  | { kind: 'pricing' }
+  | { kind: 'resources' }
+  | { kind: 'about' }
+  | { kind: 'contact' }
+  | { kind: 'legal'; section: 'privacy' | 'terms' | 'cookies' | 'security' };
+
+export type AppDocumentsSubfilter = 'all' | 'recent' | 'starred' | 'shared' | 'trash';
+
 export interface ParsedRoute {
   view: StudioView;
   studioModal: StudioModalDeepLink;
+  publicPage: PublicPageRoute | null;
+  docsSubfilter?: AppDocumentsSubfilter;
 }
 
 const VIEW_TO_PATH: Record<StudioView, string> = {
@@ -24,7 +46,7 @@ const VIEW_TO_PATH: Record<StudioView, string> = {
   'letter-editor': '/app/letter-studio/edit',
   'letter-preview': '/app/letter-studio/preview',
   profile: '/app/settings',
-  auth: '/auth',
+  auth: '/login',
 };
 
 const PATH_TO_VIEW: Record<string, StudioView> = {
@@ -35,6 +57,10 @@ const PATH_TO_VIEW: Record<string, StudioView> = {
   '/app/dashboard': 'library',
   '/documents': 'documents',
   '/app/documents': 'documents',
+  '/app/recent': 'documents',
+  '/app/starred': 'documents',
+  '/app/shared': 'documents',
+  '/app/trash': 'documents',
   '/templates': 'templates',
   '/app/templates': 'templates',
   '/cv': 'editor',
@@ -56,6 +82,13 @@ const PATH_TO_VIEW: Record<string, StudioView> = {
   '/signup': 'auth',
 };
 
+const PATH_TO_SUBFILTER: Record<string, AppDocumentsSubfilter> = {
+  '/app/recent': 'recent',
+  '/app/starred': 'starred',
+  '/app/shared': 'shared',
+  '/app/trash': 'trash',
+};
+
 const PATH_TO_MODAL: Record<string, StudioModalDeepLink> = {
   '/pdf-editor': 'pdf-editor',
   '/word-editor': 'pdf-editor',
@@ -74,19 +107,82 @@ const PATH_TO_MODAL: Record<string, StudioModalDeepLink> = {
   '/app/photo-studio': 'passport-photo',
 };
 
+const VALID_FEATURE_SLUGS = new Set<PublicFeatureSlug>([
+  'word-editor',
+  'pdf-editor',
+  'cv-builder',
+  'invoice-generator',
+  'document-converter',
+  'ai-assistant',
+  'photo-editor',
+]);
+
 export function normalizePathname(pathname: string): string {
   const clean = (pathname || '/').trim().toLowerCase().replace(/\/+$/, '');
   return clean || '/';
 }
 
+export function publicPageToPath(page: PublicPageRoute): string {
+  switch (page.kind) {
+    case 'features':
+      return '/features';
+    case 'feature-detail':
+      return `/features/${page.slug}`;
+    case 'pricing':
+      return '/pricing';
+    case 'resources':
+      return '/resources';
+    case 'about':
+      return '/about';
+    case 'contact':
+      return '/contact';
+    case 'legal':
+      return `/${page.section}`;
+  }
+}
+
+export function parsePublicPage(pathname: string): PublicPageRoute | null {
+  const norm = normalizePathname(pathname);
+  if (norm === '/features') return { kind: 'features' };
+  if (norm.startsWith('/features/')) {
+    const slug = norm.slice('/features/'.length) as PublicFeatureSlug;
+    if (VALID_FEATURE_SLUGS.has(slug)) {
+      return { kind: 'feature-detail', slug };
+    }
+    return { kind: 'features' };
+  }
+  if (norm === '/pricing') return { kind: 'pricing' };
+  if (norm === '/resources' || norm === '/help' || norm === '/blog') {
+    return { kind: 'resources' };
+  }
+  if (norm === '/about') return { kind: 'about' };
+  if (norm === '/contact') return { kind: 'contact' };
+  if (norm === '/privacy') return { kind: 'legal', section: 'privacy' };
+  if (norm === '/terms' || norm === '/acceptable-use') {
+    return { kind: 'legal', section: 'terms' };
+  }
+  if (norm === '/cookies') return { kind: 'legal', section: 'cookies' };
+  if (norm === '/security') return { kind: 'legal', section: 'security' };
+  return null;
+}
+
 export function parseAppRoute(pathname: string): ParsedRoute {
   const norm = normalizePathname(pathname);
-  if (norm in PATH_TO_MODAL) {
-    return { view: 'landing', studioModal: PATH_TO_MODAL[norm] };
+
+  const publicPage = parsePublicPage(norm);
+  if (publicPage) {
+    return { view: 'landing', studioModal: null, publicPage };
   }
+
+  if (norm in PATH_TO_MODAL) {
+    return { view: 'landing', studioModal: PATH_TO_MODAL[norm], publicPage: null };
+  }
+
   return {
     view: PATH_TO_VIEW[norm] ?? 'landing',
     studioModal: null,
+    publicPage: null,
+    docsSubfilter: PATH_TO_SUBFILTER[norm],
   };
 }
 
