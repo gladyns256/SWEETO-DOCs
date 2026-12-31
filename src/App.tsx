@@ -4636,12 +4636,56 @@ export default function App() {
         {docEditorSeed && (
           <DocumentEditorModal
             locale={locale}
+            theme={theme}
             seed={docEditorSeed}
             onRequestPaidExport={(docId, title, actionLabel, isPrint, execute) =>
               runPaidExportAction(docId, title, 'document', actionLabel, isPrint, execute)
             }
             onClose={() => setDocEditorSeed(null)}
             onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'neutral')}
+            onToggleLocale={handleToggleLocale}
+            onToggleTheme={handleToggleTheme}
+            onNavigateDashboard={() => {
+              setDocEditorSeed(null);
+              navigateTo('library');
+            }}
+            onNavigateDocuments={() => {
+              setDocEditorSeed(null);
+              setDocsFilterView('all');
+              navigateTo('documents');
+            }}
+            onNavigateTemplates={() => {
+              setDocEditorSeed(null);
+              openTemplatesPage('professions');
+            }}
+            onNavigateSettings={() => {
+              setDocEditorSeed(null);
+              navigateTo('profile');
+            }}
+            onOpenCvBuilder={() => {
+              setDocEditorSeed(null);
+              handleCreateBlank();
+            }}
+            onOpenLetterStudio={() => {
+              setDocEditorSeed(null);
+              setSmartLetterStudioOpen(true);
+            }}
+            onOpenBusinessDocs={() => {
+              setDocEditorSeed(null);
+              setInvoiceStudioOpen(true);
+            }}
+            onOpenPhotoStudio={() => {
+              setDocEditorSeed(null);
+              setHeadshotModalOpen(true);
+            }}
+            onOpenConverter={() => {
+              setDocEditorSeed(null);
+              setConverterTool('pdf-to-word');
+            }}
+            onOpenHelp={() => {
+              setDocEditorSeed(null);
+              setHelpModalOpen(true);
+            }}
           />
         )}
 

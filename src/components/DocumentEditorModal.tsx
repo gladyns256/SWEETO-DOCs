@@ -68,6 +68,17 @@ import {
   samplePaperColorAroundBox,
 } from '../utils/scannedOcr';
 import { DocumentAICopilotPanel } from './DocumentAICopilotPanel';
+import { Studio02HubView } from './Studio02HubView';
+import { AppTheme } from '../utils/theme';
+import {
+  deleteStudioDraft,
+  duplicateStudioDraft,
+  loadStudioDrafts,
+  renameStudioDraft,
+  saveStudioDrafts,
+  StudioRecentDraft,
+  upsertStudioDraft,
+} from '../utils/studioDrafts';
 
 export type EditorStartMode = 'hub' | 'word' | 'pdf';
 
@@ -80,6 +91,7 @@ export interface DocumentEditorSeed {
 
 interface DocumentEditorModalProps {
   locale: UILocale;
+  theme?: AppTheme;
   seed?: DocumentEditorSeed | null;
   onRequestPaidExport?: (
     docId: string,
@@ -90,6 +102,18 @@ interface DocumentEditorModalProps {
   ) => void;
   onClose: () => void;
   onNotify?: (message: string, tone?: 'neutral' | 'error') => void;
+  onToggleLocale?: () => void;
+  onToggleTheme?: () => void;
+  onNavigateDashboard?: () => void;
+  onNavigateDocuments?: () => void;
+  onNavigateTemplates?: () => void;
+  onNavigateSettings?: () => void;
+  onOpenCvBuilder?: () => void;
+  onOpenLetterStudio?: () => void;
+  onOpenBusinessDocs?: () => void;
+  onOpenPhotoStudio?: () => void;
+  onOpenConverter?: () => void;
+  onOpenHelp?: () => void;
 }
 
 type PdfDrawTool = 'select' | 'text' | 'whiteout' | 'highlight';
@@ -169,14 +193,31 @@ function getAccentTextClass(hex: string): string {
 
 export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   locale,
+  theme = 'light',
   seed,
   onRequestPaidExport,
   onClose,
   onNotify,
+  onToggleLocale,
+  onToggleTheme,
+  onNavigateDashboard,
+  onNavigateDocuments,
+  onNavigateTemplates,
+  onNavigateSettings,
+  onOpenCvBuilder,
+  onOpenLetterStudio,
+  onOpenBusinessDocs,
+  onOpenPhotoStudio,
+  onOpenConverter,
+  onOpenHelp,
 }) => {
   const isFr = locale === 'fr';
 
   const [viewMode, setViewMode] = useState<'hub' | 'word' | 'pdf'>('hub');
+  const [activeDraftId, setActiveDraftId] = useState<string>(() => `st_${Date.now()}`);
+  const [recentDrafts, setRecentDrafts] = useState<StudioRecentDraft[]>(() =>
+    loadStudioDrafts()
+  );
   const [busy, setBusy] = useState(false);
   const [statusText, setStatusText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -216,6 +257,36 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   const [ocrWordsByPage, setOcrWordsByPage] = useState<Record<number, OcrWordBox[]>>({});
   const [ocrRunning, setOcrRunning] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
+
+  // Persist Studio 02 recent drafts list
+  useEffect(() => {
+    saveStudioDrafts(recentDrafts);
+  }, [recentDrafts]);
+
+  // Auto-save active Word document draft so users can resume from Studio 02 Recent Documents
+  useEffect(() => {
+    if (viewMode !== 'word') return;
+    const timer = window.setTimeout(() => {
+      const words = doc.blocks
+        .map((b) => b.text)
+        .join(' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length;
+      setRecentDrafts((prev) =>
+        upsertStudioDraft(prev, {
+          id: activeDraftId,
+          title: doc.title || (isFr ? 'Document sans titre' : 'Untitled Document'),
+          type: 'DOCX',
+          sourceFilename: doc.sourceFilename || 'document.docx',
+          updatedAt: new Date().toISOString(),
+          wordCount: words,
+          doc,
+        })
+      );
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [viewMode, doc, activeDraftId, isFr]);
 
   // Signature Pad Modal State
   const [sigModalOpen, setSigModalOpen] = useState(false);
@@ -1294,14 +1365,18 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         className="hidden"
       />
 
-      <div className="w-full h-full bg-white flex flex-col overflow-hidden">
-        {/* Full-Width Deep Midnight Studio Top Bar */}
+      <div className="w-full h-full bg-white dark:bg-[#081121] flex flex-col overflow-hidden">
+        {/* Full-Width Deep Midnight Studio Top Bar (Active Editor Modes only — Hub renders full App Header + Sidebar) */}
+        {viewMode !== 'hub' && (
         <div className="px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 border-b border-white/10 bg-gradient-to-r from-[#071738] via-[#0B2351] to-[#123B8A] text-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
-              onClick={onClose}
-              aria-label={isFr ? 'Retour' : 'Back'}
+              onClick={() => {
+                resetMessages();
+                setViewMode('hub');
+              }}
+              aria-label={isFr ? 'Retour au studio' : 'Back to studio'}
               className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -1330,21 +1405,19 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {viewMode !== 'hub' && (
-              <button
-                type="button"
-                onClick={() => {
-                  resetMessages();
-                  setViewMode('hub');
-                }}
-                className="h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors"
-              >
-                <span className="sm:hidden">{isFr ? 'Fichier' : 'Open'}</span>
-                <span className="hidden sm:inline">
-                  {isFr ? 'Ouvrir un autre fichier' : 'Open another file'}
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                resetMessages();
+                setViewMode('hub');
+              }}
+              className="h-8 sm:h-9 px-2.5 sm:px-4 rounded-full bg-white hover:bg-blue-50 text-[#071738] text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition-colors"
+            >
+              <span className="sm:hidden">{isFr ? 'Fichier' : 'Open'}</span>
+              <span className="hidden sm:inline">
+                {isFr ? 'Ouvrir un autre fichier' : 'Open another file'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={onClose}
@@ -1355,9 +1428,10 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
             </button>
           </div>
         </div>
+        )}
 
-        {/* Status / Feedback Strip */}
-        {(busy || error || successMsg) && (
+        {/* Status / Feedback Strip (Editor modes only — Hub renders inline banners) */}
+        {viewMode !== 'hub' && (busy || error || successMsg) && (
           <div className="px-4 sm:px-5 pt-3 shrink-0 space-y-2">
             {busy && (
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#EEF4FF] border border-blue-200 text-xs font-semibold text-[#0F244D]">
@@ -1389,157 +1463,101 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
           </div>
         )}
 
-        {/* ==================== HUB / START VIEW ==================== */}
+        {/* ==================== HUB / COMPLETE STUDIO 02 LANDING PAGE ==================== */}
         {viewMode === 'hub' && (
-          <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-8 flex flex-col justify-start sm:justify-center">
-            <div className="max-w-4xl mx-auto w-full space-y-5 sm:space-y-6 pb-4 sm:pb-0">
-              <div className="text-center space-y-1.5">
-                <h3 className="text-lg sm:text-2xl font-extrabold text-[#0F244D] tracking-tight">
-                  {isFr
-                    ? 'Quel document souhaitez-vous modifier ?'
-                    : 'Which document would you like to edit?'}
-                </h3>
-                <p className="text-xs sm:text-sm font-medium text-slate-600">
-                  {isFr
-                    ? 'Modifiez le texte de vos fichiers Word (.docx), éditez ou signez vos PDF sur la page originale, ou créez un document vierge.'
-                    : 'Edit Word (.docx) text and layout, write or sign directly onto any PDF page, or start a clean document from scratch.'}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {/* Card 0: AI Create / Fill Completely (Visa, Official, Contracts) */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    resetMessages();
-                    const blank = createBlankDocument(isFr);
-                    setDoc(blank);
-                    setHistoryPast([]);
-                    setHistoryFuture([]);
-                    setSelectedBlockId(blank.blocks[0]?.id ?? null);
-                    setAiPanelInitialTab('generate');
-                    setAiPanelOpen(true);
-                    setViewMode('word');
-                  }}
-                  className="text-left p-5 rounded-xl border-2 border-blue-500 bg-gradient-to-br from-[#071738] via-[#0B2351] to-[#123B8A] text-white hover:shadow-xl transition-all flex flex-col justify-between gap-5 group"
-                >
-                  <div className="space-y-3">
-                    <div className="w-11 h-11 rounded-lg bg-white/15 border border-white/20 text-sky-200 flex items-center justify-center">
-                      <Wand2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-extrabold text-white">
-                        {isFr ? 'Créer avec l’IA (Visa & Officiel)' : 'Create with AI (Visa & Official)'}
-                      </h4>
-                      <p className="text-xs font-medium text-blue-100/85 mt-1.5 leading-relaxed">
-                        {isFr
-                          ? 'Donnez vos infos (ou un modèle) et laissez l’IA rédiger complètement votre lettre Visa, invitation, prise en charge ou contrat — puis modifiez librement.'
-                          : 'Provide your details (or a reference file) and let AI generate your complete Visa letter, invitation, sponsorship, or contract — then refine manually.'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sky-300 group-hover:underline">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{isFr ? 'Lancer l’assistant IA' : 'Launch AI Generator'}</span>
-                  </span>
-                </button>
-
-                {/* Card 1: Upload Word (.docx) */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => wordUploadRef.current?.click()}
-                  className="text-left p-5 rounded-xl border border-blue-200 bg-[#F5F8FF] hover:bg-blue-50/90 hover:border-blue-400 transition-colors flex flex-col justify-between gap-5 group"
-                >
-                  <div className="space-y-3">
-                    <div className="w-11 h-11 rounded-lg bg-blue-600 text-white flex items-center justify-center">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-[#0F244D]">
-                        {isFr ? 'Modifier un fichier Word' : 'Edit a Word file (.docx)'}
-                      </h4>
-                      <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
-                        {isFr
-                          ? 'Importez un .docx (ou PDF) pour modifier titres, paragraphes, puces et demander des retouches à l’IA. Export en .docx ou PDF.'
-                          : 'Upload a .docx (or PDF) to edit headings, paragraphs, bullets, and ask AI to polish or translate. Export to Word or PDF.'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 group-hover:underline">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{isFr ? 'Importer un .docx' : 'Upload .docx file'}</span>
-                  </span>
-                </button>
-
-                {/* Card 2: Upload PDF or Scanned Image for Direct Visual + OCR Editing */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => pdfUploadRef.current?.click()}
-                  className="text-left p-5 rounded-xl border border-blue-200 bg-[#F5F8FF] hover:bg-blue-50/90 hover:border-blue-400 transition-colors flex flex-col justify-between gap-5 group"
-                >
-                  <div className="space-y-3">
-                    <div className="w-11 h-11 rounded-lg bg-[#0F244D] text-white flex items-center justify-center">
-                      <ScanText className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-[#0F244D]">
-                        {isFr ? 'Éditer PDF, Image & Scan (OCR)' : 'Edit PDF, Image & Scan (OCR)'}
-                      </h4>
-                      <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
-                        {isFr
-                          ? 'Importez un PDF ou une photo/scan : cliquez directement sur les mots scannés (OCR), ajoutez texte, signature, photo d’identité ou tampon.'
-                          : 'Upload any PDF or image scan: click detected words (OCR) to edit seamlessly, add text, signature, passport photo, or stamp.'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 group-hover:underline">
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>{isFr ? 'Importer PDF ou Image' : 'Upload PDF or Image'}</span>
-                  </span>
-                </button>
-
-                {/* Card 3: Blank Document */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    resetMessages();
-                    const blank = createBlankDocument(isFr);
-                    setDoc(blank);
-                    setHistoryPast([]);
-                    setHistoryFuture([]);
-                    setSelectedBlockId(blank.blocks[0]?.id ?? null);
-                    setAiPanelOpen(false);
-                    setViewMode('word');
-                  }}
-                  className="text-left p-5 rounded-xl border border-slate-200 bg-white hover:bg-[#F5F8FF] hover:border-blue-300 transition-colors flex flex-col justify-between gap-5 group"
-                >
-                  <div className="space-y-3">
-                    <div className="w-11 h-11 rounded-lg bg-[#EEF4FF] text-blue-700 flex items-center justify-center">
-                      <FilePlus2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-[#0F244D]">
-                        {isFr ? 'Nouveau document vierge' : 'New blank document'}
-                      </h4>
-                      <p className="text-xs font-medium text-slate-600 mt-1.5 leading-relaxed">
-                        {isFr
-                          ? 'Créez manuellement une lettre, un rapport ou un contrat propre de zéro (avec Copilote IA disponible à tout moment).'
-                          : 'Write a clean letter, report, or document manually from scratch (with AI Copilot ready whenever you need it).'}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 group-hover:underline">
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{isFr ? 'Commencer' : 'Start writing'}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <Studio02HubView
+            locale={locale}
+            theme={theme}
+            busy={busy}
+            statusText={statusText}
+            error={error}
+            recentDrafts={recentDrafts}
+            onStartAiGenerator={() => {
+              resetMessages();
+              const blank = createBlankDocument(isFr);
+              setActiveDraftId(`st_${Date.now()}`);
+              setDoc(blank);
+              setHistoryPast([]);
+              setHistoryFuture([]);
+              setSelectedBlockId(blank.blocks[0]?.id ?? null);
+              setAiPanelInitialTab('generate');
+              setAiPanelOpen(true);
+              setViewMode('word');
+            }}
+            onTriggerWordUpload={() => wordUploadRef.current?.click()}
+            onTriggerPdfUpload={() => pdfUploadRef.current?.click()}
+            onStartBlankDoc={() => {
+              resetMessages();
+              const blank = createBlankDocument(isFr);
+              setActiveDraftId(`st_${Date.now()}`);
+              setDoc(blank);
+              setHistoryPast([]);
+              setHistoryFuture([]);
+              setSelectedBlockId(blank.blocks[0]?.id ?? null);
+              setAiPanelOpen(false);
+              setViewMode('word');
+            }}
+            onAutoRouteFile={(file, kind) => {
+              resetMessages();
+              if (kind === 'word') {
+                setActiveDraftId(`st_${Date.now()}`);
+                void handleLoadWordFile(file);
+              } else {
+                setRecentDrafts((prev) =>
+                  upsertStudioDraft(prev, {
+                    id: `st_${Date.now()}`,
+                    title: file.name.replace(/\.[^.]+$/, '') || file.name,
+                    type: kind === 'pdf' ? 'PDF' : 'IMG',
+                    sourceFilename: file.name,
+                    updatedAt: new Date().toISOString(),
+                  })
+                );
+                void handleLoadPdfForVisualEdit(file);
+              }
+            }}
+            onValidationError={(msg) => setError(msg)}
+            onOpenDraft={(draft) => {
+              resetMessages();
+              if (draft.doc) {
+                setActiveDraftId(draft.id);
+                setDoc(draft.doc);
+                setHistoryPast([]);
+                setHistoryFuture([]);
+                setSelectedBlockId(draft.doc.blocks[0]?.id ?? null);
+                setAiPanelOpen(false);
+                setViewMode('word');
+              } else {
+                pdfUploadRef.current?.click();
+              }
+            }}
+            onRenameDraft={(id, nextTitle) => {
+              setRecentDrafts((prev) => renameStudioDraft(prev, id, nextTitle));
+              onNotify?.(isFr ? 'Document renommé' : 'Document renamed', 'neutral');
+            }}
+            onDuplicateDraft={(id) => {
+              setRecentDrafts((prev) =>
+                duplicateStudioDraft(prev, id, `st_${Date.now()}`, isFr)
+              );
+              onNotify?.(isFr ? 'Document dupliqué' : 'Document duplicated', 'neutral');
+            }}
+            onDeleteDraft={(id) => {
+              setRecentDrafts((prev) => deleteStudioDraft(prev, id));
+              onNotify?.(isFr ? 'Brouillon supprimé' : 'Draft removed', 'neutral');
+            }}
+            onClose={onClose}
+            onToggleLocale={onToggleLocale}
+            onToggleTheme={onToggleTheme}
+            onNavigateDashboard={onNavigateDashboard}
+            onNavigateDocuments={onNavigateDocuments}
+            onNavigateTemplates={onNavigateTemplates}
+            onNavigateSettings={onNavigateSettings}
+            onOpenCvBuilder={onOpenCvBuilder}
+            onOpenLetterStudio={onOpenLetterStudio}
+            onOpenBusinessDocs={onOpenBusinessDocs}
+            onOpenPhotoStudio={onOpenPhotoStudio}
+            onOpenConverter={onOpenConverter}
+            onOpenHelp={onOpenHelp}
+          />
         )}
 
         {/* ==================== MODE 1: WORD / FULL-TEXT DOCUMENT EDITOR ==================== */}
