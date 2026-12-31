@@ -16,6 +16,7 @@ import {
   RotateCcw,
   RotateCw,
   ScanFace,
+  Share2,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -26,6 +27,7 @@ import {
 import { PDFDocument, rgb } from 'pdf-lib';
 import { UILocale } from '../types/cv';
 import { AIHeadshotReviewResult, reviewHeadshotWithAI } from '../utils/aiClient';
+import { shareRealFile } from '../utils/shareDocument';
 
 interface HeadshotProModalProps {
   locale: UILocale;
@@ -1026,6 +1028,26 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handleSharePhotoToWhatsApp = async () => {
+    if (!imageElRef.current) return;
+    const wantPng = exportFormat === 'png' || backdropColor === 'transparent';
+    const dataUrl = exportRenderedDataUrl(
+      activeFormat.pxW,
+      activeFormat.pxH,
+      wantPng ? 'image/png' : 'image/jpeg',
+      jpegQuality / 100
+    );
+    if (!dataUrl) return;
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const ext = wantPng ? 'png' : 'jpg';
+    const fileName = `sweeto-photo-${activeFormat.id}.${ext}`;
+    await shareRealFile(blob, fileName, {
+      title: isFr ? 'Photo d’identité 300 DPI' : '300 DPI ID / Passport Photo',
+      locale,
+    });
   };
 
   // Compute exact-mm print sheet tiling
@@ -2257,6 +2279,15 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
                             ? `Télécharger (${activeFormat.pxW}×${activeFormat.pxH}px)`
                             : `Download (${activeFormat.pxW}×${activeFormat.pxH}px)`}
                         </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!imageReady}
+                        onClick={() => void handleSharePhotoToWhatsApp()}
+                        className="w-full h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>{isFr ? 'Partager sur WhatsApp (Image HD)' : 'Share to WhatsApp (HD Image)'}</span>
                       </button>
                       <button
                         type="button"

@@ -63,10 +63,10 @@ function bodyParagraph(text: string, spacingAfter = 100): Paragraph {
   });
 }
 
-export async function exportDocumentAsWord(
+export async function buildDocumentWordBlob(
   doc: CVDocument,
   locale: UILocale = 'en'
-): Promise<void> {
+): Promise<{ blob: Blob; fileName: string }> {
   const p = doc.personal;
   const fullName = getFullName(doc) || doc.title || 'Curriculum Vitae';
   const children: Paragraph[] = [];
@@ -516,13 +516,21 @@ export async function exportDocumentAsWord(
   });
 
   const blob = await Packer.toBlob(wordDoc);
-  triggerDocxDownload(blob, `${slugifyFilename(fullName)}.docx`);
+  return { blob, fileName: `${slugifyFilename(fullName)}.docx` };
 }
 
-export async function exportLetterAsWord(
-  letter: CoverLetterDocument,
+export async function exportDocumentAsWord(
+  doc: CVDocument,
   locale: UILocale = 'en'
 ): Promise<void> {
+  const { blob, fileName } = await buildDocumentWordBlob(doc, locale);
+  triggerDocxDownload(blob, fileName);
+}
+
+export async function buildLetterWordBlob(
+  letter: CoverLetterDocument,
+  locale: UILocale = 'en'
+): Promise<{ blob: Blob; fileName: string }> {
   const fullName =
     `${letter.personal.firstName} ${letter.personal.lastName}`.trim() ||
     letter.title ||
@@ -729,5 +737,13 @@ export async function exportLetterAsWord(
   });
 
   const blob = await Packer.toBlob(wordDoc);
-  triggerDocxDownload(blob, `${slugifyFilename(letter.title || fullName)}.docx`);
+  return { blob, fileName: `${slugifyFilename(letter.title || fullName)}.docx` };
+}
+
+export async function exportLetterAsWord(
+  letter: CoverLetterDocument,
+  locale: UILocale = 'en'
+): Promise<void> {
+  const { blob, fileName } = await buildLetterWordBlob(letter, locale);
+  triggerDocxDownload(blob, fileName);
 }

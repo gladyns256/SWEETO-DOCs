@@ -13,6 +13,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Share2,
   X,
 } from 'lucide-react';
 import { UILocale } from '../types/cv';
@@ -30,6 +31,7 @@ import {
 } from '../utils/batchConverter';
 import { ExactLayoutPage } from '../utils/exactLayoutDocx';
 import { triggerBlobDownload } from '../utils/documentConverter';
+import { shareRealFile } from '../utils/shareDocument';
 import { loadStudioDrafts, StudioRecentDraft } from '../utils/studioDrafts';
 import { exportEditableDocToWord } from '../utils/documentEditor';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
@@ -696,14 +698,32 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
                     )}
 
                     {item.status === 'finished' && item.outputBlob && item.outputFileName ? (
-                      <button
-                        type="button"
-                        onClick={() => triggerBlobDownload(item.outputBlob!, item.outputFileName!)}
-                        className="h-8 px-3.5 rounded-lg bg-[#092D64] hover:bg-[#2463EB] text-white text-[11px] font-bold inline-flex items-center gap-1.5"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>{isFr ? 'Télécharger' : 'Download'}</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const res = await shareRealFile(
+                              item.outputBlob!,
+                              item.outputFileName!,
+                              { title: item.outputFileName!, locale }
+                            );
+                            if (res.message) onNotify?.(res.message, 'neutral');
+                          }}
+                          title={isFr ? 'Partager le fichier sur WhatsApp' : 'Share real file to WhatsApp'}
+                          className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">WhatsApp</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => triggerBlobDownload(item.outputBlob!, item.outputFileName!)}
+                          className="h-8 px-3.5 rounded-lg bg-[#092D64] hover:bg-[#2463EB] text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>{isFr ? 'Télécharger' : 'Download'}</span>
+                        </button>
+                      </>
                     ) : (
                       <button
                         type="button"

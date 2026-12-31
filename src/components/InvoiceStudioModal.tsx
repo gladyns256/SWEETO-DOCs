@@ -20,6 +20,7 @@ import {
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { ProfileDefaults, UILocale } from '../types/cv';
 import { triggerBlobDownload } from '../utils/documentConverter';
+import { shareRealFile } from '../utils/shareDocument';
 
 type InvoiceDocKind = 'invoice' | 'quote' | 'receipt';
 type CurrencyCode = 'XOF' | 'EUR' | 'USD' | 'GHS' | 'NGN';
@@ -267,10 +268,8 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
     return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
   };
 
-  const buildAndDownloadPdf = async () => {
-    setExporting(true);
-    try {
-      const pdfDoc = await PDFDocument.create();
+  const buildPdfBlob = async (): Promise<{ blob: Blob; fileName: string }> => {
+    const pdfDoc = await PDFDocument.create();
       const regular = await pdfDoc.embedFont(StandardFonts.Helvetica);
       const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
       const pageW = 595.28;
@@ -538,39 +537,35 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
       }
 
       const bytes = await pdfDoc.save();
-      triggerBlobDownload(
-        new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
-        `sweeto-${docNumber.replace(/[^a-zA-Z0-9_-]/g, '') || 'facture'}.pdf`
-      );
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+      const fileName = `sweeto-${docNumber.replace(/[^a-zA-Z0-9_-]/g, '') || 'facture'}.pdf`;
+      return { blob, fileName };
+  };
+
+  const buildAndDownloadPdf = async () => {
+    setExporting(true);
+    try {
+      const { blob, fileName } = await buildPdfBlob();
+      triggerBlobDownload(blob, fileName);
       onNotify?.(isFr ? `${docTitleLabel} PDF téléchargé` : `${docTitleLabel} PDF downloaded`);
     } finally {
       setExporting(false);
     }
   };
 
-  const shareViaWhatsApp = () => {
-    const lines = [
-      `*${docTitleLabel} ${docNumber}*`,
-      businessName ? `${isFr ? 'De' : 'From'}: ${businessName}` : '',
-      clientName ? `${isFr ? 'Client' : 'To'}: ${clientName}` : '',
-      `Date: ${issueDate}`,
-      '',
-      ...items
-        .filter((i) => i.description.trim())
-        .map(
-          (i) =>
-            `• ${i.description} (x${i.qty}) — ${formatMoney(
-              (Number(i.qty) || 0) * (Number(i.unitPrice) || 0),
-              currency,
-              isFr
-            )}`
-        ),
-      '',
-      `*TOTAL: ${formatMoney(totals.total, currency, isFr)}*${paidStamp ? (isFr ? ' (PAYÉ)' : ' (PAID)') : ''}`,
-      paymentNote ? `\n${paymentNote}` : '',
-    ].filter(Boolean);
-    const url = `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+  const shareViaWhatsApp = async () => {
+    setExporting(true);
+    try {
+      const { blob, fileName } = await buildPdfBlob();
+      const res = await shareRealFile(blob, fileName, {
+        title: `${docTitleLabel} ${docNumber}`,
+        text: `${docTitleLabel} ${docNumber}${businessName ? ` — ${businessName}` : ''}`,
+        locale,
+      });
+      if (res.message) onNotify?.(res.message);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const printInvoice = () => {

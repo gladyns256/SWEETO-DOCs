@@ -182,7 +182,13 @@ import {
   exportLetterAsMarkdown,
   parsePlainTextProfile,
 } from './utils/cvExport';
-import { exportDocumentAsWord, exportLetterAsWord } from './utils/wordExport';
+import {
+  buildDocumentWordBlob,
+  buildLetterWordBlob,
+  exportDocumentAsWord,
+  exportLetterAsWord,
+} from './utils/wordExport';
+import { shareRealFile } from './utils/shareDocument';
 import {
   loadTrackedJobs,
   saveTrackedJobs,
@@ -3361,6 +3367,41 @@ export default function App() {
                                 {SINGLE_EXPORT_PRICE_FCFA} F
                               </span>
                             )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDownloadMenuOpen(false);
+                            const id = isLetterView ? activeLetter.id : activeDoc.id;
+                            const title = isLetterView
+                              ? activeLetter.title || s.untitledLetter
+                              : activeDoc.title || s.untitledCv;
+                            runPaidExportAction(
+                              id,
+                              title,
+                              isLetterView ? 'letter' : 'cv',
+                              locale === 'fr' ? 'Partage WhatsApp (.docx)' : 'Share to WhatsApp (.docx)',
+                              false,
+                              async () => {
+                                const { blob, fileName } = isLetterView
+                                  ? await buildLetterWordBlob(activeLetter, locale)
+                                  : await buildDocumentWordBlob(activeDoc, locale);
+                                const res = await shareRealFile(blob, fileName, {
+                                  title,
+                                  locale,
+                                });
+                                if (res.message) showToast(res.message);
+                              }
+                            );
+                          }}
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50 border-t border-slate-100 flex items-center justify-between gap-2 font-semibold text-emerald-700"
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>
+                              {locale === 'fr' ? 'Partager sur WhatsApp (.docx)' : 'Share to WhatsApp (.docx)'}
+                            </span>
+                          </span>
                         </button>
                       </div>
                     )}

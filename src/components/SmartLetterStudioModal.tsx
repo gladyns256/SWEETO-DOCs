@@ -11,6 +11,7 @@ import {
   Mail,
   PenTool,
   Printer,
+  Share2,
   Sparkles,
   Trash2,
   Upload,
@@ -25,6 +26,7 @@ import {
   exportEditableDocToWord,
 } from '../utils/documentEditor';
 import { triggerBlobDownload } from '../utils/documentConverter';
+import { shareRealFile } from '../utils/shareDocument';
 
 type LetterCategory = 'all' | 'job' | 'admin' | 'housing' | 'business';
 
@@ -681,8 +683,8 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
     }
   };
 
-  // Vector PDF export
-  const buildAndDownloadPdf = async () => {
+  // Vector PDF export (download or direct real-file WhatsApp share)
+  const buildAndDownloadPdf = async (shareAfterBuild = false) => {
     setExporting(true);
     try {
       const pdfDoc = await PDFDocument.create();
@@ -832,11 +834,18 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
-      triggerBlobDownload(
-        new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
-        `sweeto-${safeName || 'lettre'}.pdf`
-      );
-      onNotify?.(isFr ? 'Lettre PDF téléchargée' : 'Letter PDF downloaded');
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'application/pdf' });
+      const fileName = `sweeto-${safeName || 'lettre'}.pdf`;
+      if (shareAfterBuild) {
+        const res = await shareRealFile(blob, fileName, {
+          title: subject.trim() || (isFr ? activePreset.nameFr : activePreset.nameEn),
+          locale,
+        });
+        if (res.message) onNotify?.(res.message);
+      } else {
+        triggerBlobDownload(blob, fileName);
+        onNotify?.(isFr ? 'Lettre PDF téléchargée' : 'Letter PDF downloaded');
+      }
     } finally {
       setExporting(false);
     }
@@ -930,19 +939,22 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
     win.document.close();
   };
 
-  const triggerExport = (format: 'pdf' | 'word' | 'print') => {
+  const triggerExport = (format: 'pdf' | 'word' | 'print' | 'share') => {
     const title = isFr ? activePreset.nameFr : activePreset.nameEn;
     const docId = `smart_letter_${activePreset.id}`;
     const label =
       format === 'pdf'
         ? 'PDF'
+        : format === 'share'
+        ? 'WhatsApp (PDF)'
         : format === 'word'
         ? 'Word (.docx)'
         : isFr
         ? 'Impression'
         : 'Print';
     const exec = () => {
-      if (format === 'pdf') return buildAndDownloadPdf();
+      if (format === 'pdf') return buildAndDownloadPdf(false);
+      if (format === 'share') return buildAndDownloadPdf(true);
       if (format === 'word') return buildAndDownloadWord();
       printLetter();
     };
@@ -1441,7 +1453,16 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
             ? 'Édition et aperçu 100% gratuits · Paiement uniquement au téléchargement/impression.'
             : 'Free to edit & preview · Pay only when downloading or printing.'}
         </div>
-        <div className="flex items-center gap-2 ml-auto w-full sm:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-2 ml-auto w-full sm:w-auto justify-end">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => triggerExport('share')}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>{isFr ? 'WhatsApp (PDF)' : 'Share PDF'}</span>
+          </button>
           <button
             type="button"
             disabled={exporting}

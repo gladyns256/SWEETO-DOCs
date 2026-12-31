@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Scissors,
+  Share2,
   Shrink,
   Trash2,
   Upload,
@@ -44,11 +45,13 @@ import {
   triggerDataUrlDownload,
 } from '../utils/documentConverter';
 import {
+  buildExactLayoutDocxBlob,
   downloadExactLayoutDocx,
   ExactLayoutPage,
   extractExactLayoutPages,
 } from '../utils/exactLayoutDocx';
 import { ConvertFormat } from '../utils/batchConverter';
+import { shareRealFile } from '../utils/shareDocument';
 import { UniversalBatchConverterBar } from './UniversalBatchConverterBar';
 
 import { DocumentEditorSeed } from './DocumentEditorModal';
@@ -473,6 +476,32 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
       onNotify?.(msg, 'neutral');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Download failed.');
+    } finally {
+      setBusy(false);
+      setStatusText('');
+    }
+  };
+
+  const handleShareExtractedWord = async () => {
+    if (!wordFile || exactPages.length === 0) return;
+    setBusy(true);
+    resetMessages();
+    try {
+      setStatusText(
+        isFr ? 'Préparation du fichier Word (.docx) pour WhatsApp...' : 'Preparing Word (.docx) file to share...'
+      );
+      const blob = await buildExactLayoutDocxBlob(exactPages);
+      const baseName = wordFile.name.replace(/\.[^.]+$/, '') || 'document';
+      const res = await shareRealFile(blob, `${baseName}.docx`, {
+        title: `${baseName}.docx`,
+        locale,
+      });
+      if (res.message) {
+        setSuccessMsg(res.message);
+        onNotify?.(res.message, 'neutral');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Share failed.');
     } finally {
       setBusy(false);
       setStatusText('');
@@ -1478,6 +1507,17 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                               >
                                 <Eye className="w-3 h-3 text-blue-600" />
                                 <span>{isFr ? 'Studio PDF' : 'PDF Studio'}</span>
+                              </button>
+                            )}
+                            {exactPages.length > 0 && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleShareExtractedWord()}
+                                className="h-8 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                              >
+                                <Share2 className="w-3 h-3" />
+                                <span>WhatsApp</span>
                               </button>
                             )}
                             <button
@@ -3042,11 +3082,29 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                   )}
 
                   {compressResult && (
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap justify-end gap-2.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await shareRealFile(
+                            compressResult.blob,
+                            compressResult.filename,
+                            { title: compressResult.filename, locale }
+                          );
+                          if (res.message) {
+                            setSuccessMsg(res.message);
+                            onNotify?.(res.message, 'neutral');
+                          }
+                        }}
+                        className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        <span>{isFr ? 'Envoyer sur WhatsApp (Fichier)' : 'Share to WhatsApp (File)'}</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => triggerBlobDownload(compressResult.blob, compressResult.filename)}
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md"
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#092D64] hover:bg-[#2463EB] text-white text-sm font-extrabold shadow-md"
                       >
                         <Download className="w-4 h-4" />
                         <span>
@@ -3163,6 +3221,17 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{peekOriginalInFull ? (isFr ? 'Original' : 'Original') : isFr ? 'Comparer' : 'Compare'}</span>
+                </button>
+
+                {/* Share Real File to WhatsApp */}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleShareExtractedWord()}
+                  className="h-8 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
                 </button>
 
                 {/* Direct Download .docx */}
