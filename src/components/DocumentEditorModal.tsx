@@ -297,10 +297,18 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   const sigDrawingRef = useRef(false);
 
   // Interactive PDF Canvas Refs
+  const pdfScrollRef = useRef<HTMLDivElement | null>(null);
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfPageImgRef = useRef<HTMLImageElement | null>(null);
   const sigImageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const dragRef = useRef<DragState | null>(null);
+  const panRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    startScrollLeft: number;
+    startScrollTop: number;
+  } | null>(null);
+  const [isPanningPdf, setIsPanningPdf] = useState(false);
   const textInspectorInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const wordUploadRef = useRef<HTMLInputElement | null>(null);
@@ -976,9 +984,19 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       return;
     }
 
-    // If Select tool and clicked empty canvas, deselect
+    // If Select tool and clicked empty canvas, deselect and allow drag-to-pan scrolling of the document!
     if (pdfTool === 'select') {
       setSelectedOverlayId(null);
+      const scroller = pdfScrollRef.current;
+      if (scroller) {
+        panRef.current = {
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startScrollLeft: scroller.scrollLeft,
+          startScrollTop: scroller.scrollTop,
+        };
+        setIsPanningPdf(true);
+      }
       return;
     }
 
@@ -1046,6 +1064,15 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   };
 
   const handlePdfCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pan = panRef.current;
+    if (pan) {
+      const scroller = pdfScrollRef.current;
+      if (scroller) {
+        scroller.scrollLeft = pan.startScrollLeft - (e.clientX - pan.startClientX);
+        scroller.scrollTop = pan.startScrollTop - (e.clientY - pan.startClientY);
+      }
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     const { nx, ny } = getNormalizedCanvasPoint(e);
@@ -1069,6 +1096,10 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
 
   const handlePdfCanvasPointerUp = () => {
     dragRef.current = null;
+    if (panRef.current) {
+      panRef.current = null;
+      setIsPanningPdf(false);
+    }
   };
 
   // Signature Pad drawing handlers
@@ -1136,13 +1167,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       dataUrl = temp.toDataURL('image/png');
     }
 
+    // Place signature inside the currently visible area of the page so it's immediately visible & draggable
+    let targetY = 0.52;
+    const scroller = pdfScrollRef.current;
+    const canvasEl = pdfCanvasRef.current;
+    if (scroller && canvasEl && canvasEl.offsetHeight > 0) {
+      const visibleCenterPx = scroller.scrollTop + scroller.clientHeight * 0.5 - canvasEl.offsetTop;
+      targetY = Math.max(0.08, Math.min(0.86, visibleCenterPx / canvasEl.offsetHeight - 0.04));
+    }
+
     const id = createBlockId();
     const sigOverlay: PdfPageOverlay = {
       id,
       pageIndex: activeOriginalPageIndex,
       kind: 'signature',
-      x: 0.56,
-      y: 0.78,
+      x: 0.36,
+      y: targetY,
       width: 0.28,
       height: 0.085,
       imageDataUrl: dataUrl,
@@ -2131,18 +2171,23 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 <div className="flex items-center border border-slate-200 rounded-md bg-white overflow-hidden shrink-0">
                   <button
                     type="button"
-                    onClick={() => setPdfZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
+                    onClick={() => setPdfZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
                     aria-label="Zoom out"
                     className="w-7 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <span className="px-1 sm:px-1.5 text-[11px] font-mono font-bold text-slate-700 tabular-nums">
-                    {Math.round(pdfZoom * 100)}%
-                  </span>
                   <button
                     type="button"
-                    onClick={() => setPdfZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))))}
+                    onClick={() => setPdfZoom(1)}
+                    title={isFr ? 'Réinitialiser le zoom à 100 %' : 'Reset zoom to 100%'}
+                    className="px-1 sm:px-1.5 h-8 text-[11px] font-mono font-bold text-slate-700 hover:bg-slate-50 tabular-nums"
+                  >
+                    {Math.round(pdfZoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
                     aria-label="Zoom in"
                     className="w-7 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-50"
                   >
@@ -2460,13 +2505,16 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                 </>
               )}
 
-              {/* Center Interactive PDF / Image Canvas */}
-              <div className="flex-1 min-w-0 overflow-auto bg-[#EEF4FF]/80 p-2 sm:p-6 flex flex-col items-center">
-                <div className="mb-2 text-[11px] sm:text-xs font-semibold text-slate-600 text-center max-w-xl px-1">
+              {/* Center Interactive PDF / Image Canvas (Full-Height Scrollable & Drag-to-Pan) */}
+              <div
+                ref={pdfScrollRef}
+                className="flex-1 min-w-0 min-h-0 overflow-auto bg-[#EEF4FF]/80 p-2 sm:p-6 pb-16 flex flex-col items-center"
+              >
+                <div className="mb-2 text-[11px] sm:text-xs font-semibold text-slate-600 text-center max-w-xl px-1 shrink-0">
                   {(ocrWordsByPage[activeOriginalPageIndex] || []).length > 0
                     ? isFr
-                      ? 'OCR actif : touchez un mot encadré en bleu pour le modifier directement.'
-                      : 'OCR active: tap any blue-outlined word directly to edit it seamlessly.'
+                      ? 'OCR actif : touchez un mot encadré en bleu pour le modifier, ou faites glisser le fond pour déplacer la page.'
+                      : 'OCR active: tap any blue-outlined word to edit, or drag empty space to pan the page.'
                     : pdfTool === 'text'
                     ? isFr
                       ? 'Touchez n’importe où sur la page pour ajouter du texte.'
@@ -2480,8 +2528,8 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       ? 'Glissez sur une ligne pour la surligner.'
                       : 'Drag over any line to highlight it.'
                     : isFr
-                    ? 'Touchez un élément pour le déplacer, le redimensionner ou le modifier.'
-                    : 'Tap any item to move, resize, or edit it.'}
+                    ? 'Faites glisser la page pour la déplacer, ou touchez un élément pour le bouger / redimensionner.'
+                    : 'Drag empty space to move/scroll the page, or tap any item to drag & resize it.'}
                 </div>
 
                 <div
@@ -2492,15 +2540,20 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       ? `rotate(${pageRotations[activeOriginalPageIndex]}deg)`
                       : undefined,
                   }}
-                  className="bg-white shadow-xl border border-slate-200 rounded-xs overflow-hidden transition-all"
+                  className="shrink-0 bg-white shadow-xl border border-slate-200 rounded-xs transition-[width]"
                 >
                   <canvas
                     ref={pdfCanvasRef}
                     onPointerDown={handlePdfCanvasPointerDown}
                     onPointerMove={handlePdfCanvasPointerMove}
                     onPointerUp={handlePdfCanvasPointerUp}
+                    onPointerCancel={handlePdfCanvasPointerUp}
                     className={`block w-full h-auto touch-none ${
-                      pdfTool === 'select' ? 'cursor-default' : 'cursor-crosshair'
+                      pdfTool === 'select'
+                        ? isPanningPdf
+                          ? 'cursor-grabbing'
+                          : 'cursor-grab'
+                        : 'cursor-crosshair'
                     }`}
                   />
                 </div>
