@@ -1273,7 +1273,7 @@ export const HeadshotProModal: React.FC<HeadshotProModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Headshot & Passport Photo Studio"
-      className="fixed inset-0 z-50 bg-[#06132E]/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#06132E]/60 backdrop-blur-xs text-[#0F244D] [color-scheme:light] flex items-center justify-center p-0 sm:p-4"
     >
       <div className="w-full h-full sm:h-auto max-w-5xl sm:max-h-[94vh] bg-white rounded-none sm:rounded-3xl border-0 sm:border border-slate-200/90 shadow-[0_32px_80px_-20px_rgba(6,19,46,0.48)] flex flex-col overflow-hidden">
         {/* Bold Editorial Studio Header */}

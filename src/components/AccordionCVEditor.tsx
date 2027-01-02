@@ -457,7 +457,7 @@ export const AccordionCVEditor: React.FC<AccordionCVEditorProps> = ({
     const targetRect = target.getBoundingClientRect();
     const nextScrollTop = Math.max(
       0,
-      container.scrollTop + (targetRect.top - containerRect.top) - 16
+      container.scrollTop + (targetRect.top - containerRect.top) - 68
     );
     container.scrollTop = nextScrollTop;
 

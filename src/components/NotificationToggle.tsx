@@ -94,17 +94,17 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
           compact ? 'w-8 h-8 sm:w-9 sm:h-9' : 'w-9 h-9 sm:w-10 sm:h-10'
         } ${
           open
-            ? 'border-blue-400 bg-blue-50 text-blue-700'
+            ? 'border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/70 dark:text-sky-300'
             : enabled
-            ? 'border-blue-100 bg-white text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70'
-            : 'border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600 hover:border-slate-300'
+            ? 'border-blue-100 bg-white text-slate-700 hover:text-blue-700 hover:border-blue-300 hover:bg-blue-50/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 dark:hover:text-sky-300'
+            : 'border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500 dark:hover:text-slate-300'
         }`}
       >
         {enabled ? <Bell className="w-[18px] h-[18px]" /> : <BellOff className="w-[18px] h-[18px]" />}
         {unreadCount > 0 && (
           <span
             aria-hidden="true"
-            className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none flex items-center justify-center ring-2 ring-white tabular-nums"
+            className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none flex items-center justify-center ring-2 ring-white dark:ring-slate-900 tabular-nums"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
@@ -115,20 +115,20 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
         <div
           role="dialog"
           aria-label={isFr ? 'Panneau des notifications' : 'Notifications panel'}
-          className="fixed top-[60px] right-3 sm:absolute sm:top-12 sm:right-0 z-50 w-[min(21rem,calc(100vw-1.5rem))] bg-white border border-blue-100 rounded-xl shadow-2xl overflow-hidden text-slate-900"
+          className="fixed top-[60px] right-3 sm:absolute sm:top-12 sm:right-0 z-50 w-[min(21rem,calc(100vw-1.5rem))] bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100"
         >
           {/* Header with On / Off Switch */}
-          <div className="px-3.5 py-3 bg-[#F5F8FF] border-b border-blue-100 flex items-center justify-between gap-3">
+          <div className="px-3.5 py-3 bg-[#F5F8FF] dark:bg-slate-800/90 border-b border-blue-100 dark:border-slate-700 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#0F244D] flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-[#0F244D] dark:text-white flex items-center gap-1.5">
                 <span>{isFr ? 'Notifications' : 'Notifications'}</span>
                 {unreadCount > 0 && (
-                  <span className="text-[10px] font-mono font-semibold text-blue-700">
+                  <span className="text-[10px] font-mono font-semibold text-blue-700 dark:text-sky-400">
                     ({unreadCount})
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {enabled
                   ? isFr
                     ? 'Alertes activées'
@@ -167,10 +167,10 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
           {!enabled ? (
             <div className="px-4 py-6 text-center space-y-1.5">
               <BellOff className="w-5 h-5 text-slate-400 mx-auto" />
-              <p className="text-xs font-medium text-slate-700">
+              <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
                 {isFr ? 'Notifications désactivées' : 'Notifications muted'}
               </p>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                 {isFr
                   ? 'Activez l’interrupteur ci-dessus pour recevoir vos alertes de sauvegarde, d’export et de compte.'
                   : 'Turn on the switch above to see save, export, plan, and account alerts.'}
@@ -178,18 +178,18 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
             </div>
           ) : notifications.length === 0 ? (
             <div className="px-4 py-6 text-center space-y-1.5">
-              <Bell className="w-5 h-5 text-blue-300 mx-auto" />
-              <p className="text-xs font-medium text-[#0F244D]">
+              <Bell className="w-5 h-5 text-blue-300 dark:text-sky-400 mx-auto" />
+              <p className="text-xs font-medium text-[#0F244D] dark:text-white">
                 {isFr ? 'Aucune notification' : 'You’re all caught up'}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isFr
                   ? 'Vos alertes récentes apparaîtront ici.'
                   : 'Recent activity updates will appear here.'}
               </p>
             </div>
           ) : (
-            <ul className="max-h-72 overflow-y-auto divide-y divide-blue-50">
+            <ul className="max-h-72 overflow-y-auto divide-y divide-blue-50 dark:divide-slate-800">
               {notifications.map((item) => {
                 const isError = item.tone === 'error';
                 return (
@@ -197,21 +197,23 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
                     <button
                       type="button"
                       onClick={() => onMarkRead?.(item.id)}
-                      className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-blue-50/60 ${
-                        item.read ? 'bg-white' : 'bg-[#F5F8FF]/80'
+                      className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors hover:bg-blue-50/60 dark:hover:bg-slate-800/80 ${
+                        item.read ? 'bg-white dark:bg-slate-900' : 'bg-[#F5F8FF]/80 dark:bg-blue-950/35'
                       }`}
                     >
                       <span className="mt-0.5 shrink-0">
                         {isError ? (
                           <CircleAlert className="w-3.5 h-3.5 text-rose-600" />
                         ) : (
-                          <Info className="w-3.5 h-3.5 text-blue-600" />
+                          <Info className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p
                           className={`text-[11.5px] leading-snug ${
-                            item.read ? 'text-slate-600' : 'text-[#0F244D] font-medium'
+                            item.read
+                              ? 'text-slate-600 dark:text-slate-400'
+                              : 'text-[#0F244D] dark:text-slate-100 font-medium'
                           }`}
                         >
                           {item.message}
@@ -235,12 +237,12 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
 
           {/* Footer Actions */}
           {enabled && notifications.length > 0 && (
-            <div className="px-3.5 py-2 bg-[#F5F8FF] border-t border-blue-100 flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2 bg-[#F5F8FF] dark:bg-slate-800/90 border-t border-blue-100 dark:border-slate-700 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={onMarkAllRead}
                 disabled={unreadCount === 0}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 disabled:text-slate-400 disabled:cursor-default transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 dark:text-sky-400 hover:text-blue-900 dark:hover:text-sky-300 disabled:text-slate-400 dark:disabled:text-slate-600 disabled:cursor-default transition-colors"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>{isFr ? 'Tout lire' : 'Mark all read'}</span>
@@ -248,7 +250,7 @@ export const NotificationToggle: React.FC<NotificationToggleProps> = ({
               <button
                 type="button"
                 onClick={onClearAll}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-rose-700 transition-colors"
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{isFr ? 'Effacer' : 'Clear'}</span>

@@ -517,6 +517,7 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
             <button
               type="button"
               onClick={() => setUrlBarOpen(false)}
+              aria-label={isFr ? 'Fermer' : 'Close'}
               className="h-10 w-10 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 flex items-center justify-center"
             >
               <X className="w-4 h-4" />
@@ -536,6 +537,7 @@ export const UniversalBatchConverterBar: React.FC<UniversalBatchConverterBarProp
             <button
               type="button"
               onClick={() => setLibraryPickerOpen(false)}
+              aria-label={isFr ? 'Fermer' : 'Close'}
               className="text-slate-400 hover:text-slate-700"
             >
               <X className="w-4 h-4" />

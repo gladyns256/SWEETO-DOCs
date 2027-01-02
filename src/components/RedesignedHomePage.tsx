@@ -641,16 +641,8 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
             return (
               <div
                 key={st.slug}
-                role="button"
-                tabIndex={0}
                 onClick={st.action}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    st.action();
-                  }
-                }}
-                className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#2463EB] hover:shadow-lg active:scale-[0.99] transition-all p-6 flex flex-col justify-between gap-5 focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
+                className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#2463EB] hover:shadow-lg active:scale-[0.99] transition-all p-6 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -763,16 +755,8 @@ export const RedesignedHomePage: React.FC<RedesignedHomePageProps> = ({
             {featuredTemplates.map((tpl) => (
               <div
                 key={tpl.slug}
-                role="button"
-                tabIndex={0}
                 onClick={() => onUseMarketplaceTemplate(tpl)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onUseMarketplaceTemplate(tpl);
-                  }
-                }}
-                className="group cursor-pointer rounded-xl bg-[#F5F7FB] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
+                className="group cursor-pointer rounded-xl bg-[#F5F7FB] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all"
               >
                 <div className="space-y-3">
                   <div className="h-32 rounded-lg bg-white border border-slate-200 p-3 flex flex-col justify-between">

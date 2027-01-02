@@ -528,6 +528,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => setCreateMenuOpen((o) => !o)}
+                aria-label={isFr ? 'Créer un document' : 'Create new document'}
+                aria-expanded={createMenuOpen}
                 className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -678,6 +680,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
+                aria-label={isFr ? 'Connexion' : 'Sign In'}
                 className="h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-[#071738] dark:bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -688,7 +691,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 min-w-0">{children}</main>
+        <div className="flex-1 min-w-0">{children}</div>
       </div>
     </div>
   );

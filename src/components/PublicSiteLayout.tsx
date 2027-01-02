@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Briefcase,
@@ -57,6 +57,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
   const [scrolled, setScrolled] = useState(false);
   const [openMenu, setOpenMenu] = useState<'products' | 'resources' | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -73,6 +74,17 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (!navRef.current?.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [openMenu]);
 
   const productItems: Array<{
     slug: PublicFeatureSlug;
@@ -141,31 +153,31 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
             : 'bg-white/85 dark:bg-[#0B162B]/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Logo */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label={isFr ? 'Ouvrir le menu' : 'Open menu'}
-              className="lg:hidden w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center shrink-0"
+              className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onGoHome}
-              className="inline-flex items-center gap-2.5 font-serif text-base sm:text-xl font-extrabold tracking-tight text-[#092D64] dark:text-white whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 sm:gap-2.5 font-serif text-[13px] sm:text-xl font-extrabold tracking-tight text-[#092D64] dark:text-white whitespace-nowrap shrink-0"
             >
-              <span className="w-8 h-8 rounded-lg bg-[#092D64] text-white flex items-center justify-center shadow-xs shrink-0">
-                <FileText className="w-4 h-4" />
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#092D64] text-white flex items-center justify-center shadow-xs shrink-0">
+                <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
               <span>SWEETO DOCs</span>
             </button>
           </div>
 
           {/* Center Public Nav */}
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Public navigation">
+          <nav ref={navRef} className="hidden lg:flex items-center gap-1" aria-label="Public navigation">
             {/* Products Dropdown */}
             <div className="relative">
               <button
@@ -187,13 +199,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
                 />
               </button>
               {openMenu === 'products' && (
-                <>
-                  <div
-                    onClick={() => setOpenMenu(null)}
-                    className="fixed inset-0 z-30"
-                    aria-hidden="true"
-                  />
-                  <div className="absolute left-0 mt-2 w-[540px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 z-40">
+                <div className="absolute left-0 mt-2 w-[540px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3 z-50">
                     <div className="grid grid-cols-2 gap-1.5">
                       {productItems.map((item) => {
                         const Icon = item.icon;
@@ -235,7 +241,6 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
                       </button>
                     </div>
                   </div>
-                </>
               )}
             </div>
 
@@ -282,13 +287,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
                 />
               </button>
               {openMenu === 'resources' && (
-                <>
-                  <div
-                    onClick={() => setOpenMenu(null)}
-                    className="fixed inset-0 z-30"
-                    aria-hidden="true"
-                  />
-                  <div className="absolute left-0 mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-2 z-40 space-y-0.5">
+                <div className="absolute left-0 mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-2 z-50 space-y-0.5">
                     {[
                       {
                         label: isFr ? 'Centre d’aide & Guides' : 'Help Center & Guides',
@@ -325,13 +324,12 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
                       );
                     })}
                   </div>
-                </>
               )}
             </div>
           </nav>
 
           {/* Right Controls: Theme, Locale, Login, Get Started */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onToggleTheme}
@@ -343,7 +341,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
             <button
               type="button"
               onClick={onToggleLocale}
-              className="h-8 sm:h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold inline-flex items-center gap-1 shrink-0"
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] sm:text-xs font-bold inline-flex items-center gap-1 shrink-0"
             >
               <Globe className="w-3.5 h-3.5 text-[#2463EB]" />
               <span>{locale.toUpperCase()}</span>
@@ -360,7 +358,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
             <button
               type="button"
               onClick={onOpenDashboard}
-              className="h-8 sm:h-9 px-3 sm:px-4 rounded-lg bg-[#092D64] dark:bg-[#2463EB] hover:bg-[#2463EB] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+              className="h-8 sm:h-9 px-2.5 sm:px-4 rounded-lg bg-[#092D64] dark:bg-[#2463EB] hover:bg-[#2463EB] text-white text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
             >
               <span>
                 {isAuthenticated
@@ -467,7 +465,7 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({
       )}
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <div className="flex-1">{children}</div>
 
       {/* Shared Public Footer */}
       <footer className="bg-[#092D64] text-white border-t border-white/10 mt-12">

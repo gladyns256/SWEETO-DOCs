@@ -605,7 +605,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isFr ? 'Studio Facture, Devis & Reçu' : 'Invoice, Quote & Receipt Maker'}
-      className="fixed inset-0 z-50 bg-[#F4F7FC] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-[#F4F7FC] text-[#0F244D] [color-scheme:light] flex flex-col overflow-hidden"
     >
       {/* Top Header */}
       <header className="shrink-0 h-14 sm:h-16 px-2.5 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-1.5 sm:gap-2">
@@ -751,28 +751,28 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder={isFr ? 'Nom de l’entreprise ou prestataire' : 'Business or your name'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={businessPhone}
                   onChange={(e) => setBusinessPhone(e.target.value)}
                   placeholder={isFr ? 'Téléphone / WhatsApp' : 'Phone / WhatsApp'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <input
                   type="email"
                   value={businessEmail}
                   onChange={(e) => setBusinessEmail(e.target.value)}
                   placeholder="Email"
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={businessAddress}
                   onChange={(e) => setBusinessAddress(e.target.value)}
                   placeholder={isFr ? 'Adresse / Ville' : 'Address / City'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
               </div>
 
@@ -785,21 +785,21 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
                   placeholder={isFr ? 'Nom du client' : 'Client name'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={clientPhone}
                   onChange={(e) => setClientPhone(e.target.value)}
                   placeholder={isFr ? 'Tél. / Email client' : 'Client phone / email'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <input
                   type="text"
                   value={clientAddress}
                   onChange={(e) => setClientAddress(e.target.value)}
                   placeholder={isFr ? 'Adresse client' : 'Client address'}
-                  className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                  className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -807,13 +807,13 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                     value={docNumber}
                     onChange={(e) => setDocNumber(e.target.value)}
                     placeholder="FAC-2026-001"
-                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-mono font-bold"
+                    className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-2 text-xs font-mono font-bold"
                   />
                   <input
                     type="date"
                     value={issueDate}
                     onChange={(e) => setIssueDate(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 px-2 py-2 text-xs"
+                    className="w-full rounded-lg border border-slate-200 bg-white text-[#0F244D] px-2 py-2 text-xs"
                   />
                 </div>
               </div>
@@ -846,7 +846,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                       value={item.description}
                       onChange={(e) => updateItem(item.id, { description: e.target.value })}
                       placeholder={isFr ? 'Description' : 'Item description'}
-                      className="col-span-12 sm:col-span-6 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                      className="col-span-12 sm:col-span-6 rounded-lg border border-slate-200 bg-white text-[#0F244D] placeholder:text-slate-400 px-2.5 py-1.5 text-xs"
                     />
                     <input
                       type="number"
@@ -854,7 +854,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                       value={item.qty}
                       onChange={(e) => updateItem(item.id, { qty: Number(e.target.value) })}
                       placeholder={isFr ? 'Qté' : 'Qty'}
-                      className="col-span-4 sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-center font-mono"
+                      className="col-span-4 sm:col-span-2 rounded-lg border border-slate-200 bg-white text-[#0F244D] px-2 py-1.5 text-xs text-center font-mono"
                     />
                     <input
                       type="number"
@@ -862,7 +862,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                       value={item.unitPrice}
                       onChange={(e) => updateItem(item.id, { unitPrice: Number(e.target.value) })}
                       placeholder={isFr ? 'Prix unit.' : 'Unit price'}
-                      className="col-span-6 sm:col-span-3 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-right font-mono"
+                      className="col-span-6 sm:col-span-3 rounded-lg border border-slate-200 bg-white text-[#0F244D] px-2 py-1.5 text-xs text-right font-mono"
                     />
                     <button
                       type="button"
@@ -885,7 +885,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                     type="checkbox"
                     checked={taxEnabled}
                     onChange={(e) => setTaxEnabled(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600"
+                    className="rounded border-slate-300 bg-white accent-blue-600 text-blue-600"
                   />
                   <span>TVA (%)</span>
                 </label>
@@ -896,7 +896,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                     max={100}
                     value={taxRate}
                     onChange={(e) => setTaxRate(Number(e.target.value))}
-                    className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-mono"
+                    className="w-16 rounded-lg border border-slate-200 bg-white text-[#0F244D] px-2 py-1 text-xs font-mono"
                   />
                 )}
 
@@ -905,7 +905,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                     type="checkbox"
                     checked={discountEnabled}
                     onChange={(e) => setDiscountEnabled(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-600"
+                    className="rounded border-slate-300 bg-white accent-blue-600 text-blue-600"
                   />
                   <span>{isFr ? 'Remise' : 'Discount'}</span>
                 </label>
@@ -915,7 +915,7 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
                     min={0}
                     value={discountAmount}
                     onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                    className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-mono"
+                    className="w-24 rounded-lg border border-slate-200 bg-white text-[#0F244D] px-2 py-1 text-xs font-mono"
                   />
                 )}
 
@@ -1163,7 +1163,12 @@ export const InvoiceStudioModal: React.FC<InvoiceStudioModalProps> = ({
               <h3 className="text-sm font-extrabold text-[#071738]">
                 {isFr ? 'Signature / Cachet' : 'Signature / Stamp'}
               </h3>
-              <button type="button" onClick={() => setSigModalOpen(false)}>
+              <button
+                type="button"
+                onClick={() => setSigModalOpen(false)}
+                aria-label={isFr ? 'Fermer' : 'Close'}
+                className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>

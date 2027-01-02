@@ -391,16 +391,8 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
               return (
                 <div
                   key={feat.slug}
-                  role="button"
-                  tabIndex={0}
                   onClick={() => onLaunchStudio(feat.slug)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onLaunchStudio(feat.slug);
-                    }
-                  }}
-                  className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-5 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all focus:outline-none focus:ring-2 focus:ring-[#2463EB]/40"
+                  className="group cursor-pointer rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-5 hover:border-[#2463EB] hover:shadow-md active:scale-[0.99] transition-all"
                 >
                   <div className="space-y-3">
                     <span className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#2463EB] dark:text-sky-400 group-hover:bg-[#092D64] group-hover:text-white flex items-center justify-center transition-colors">
@@ -812,7 +804,7 @@ export const PublicPagesView: React.FC<PublicPagesViewProps> = ({
                 <h3 className="text-sm font-extrabold text-[#14233B] dark:text-white">
                   {isFr ? 'Besoin d’une aide personnalisée ?' : 'Need direct support?'}
                 </h3>
-                <p className="text-xs text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#64748B] dark:text-slate-300 mt-0.5">
                   {isFr
                     ? 'Contactez notre équipe support pour toute question technique ou facturation.'
                     : 'Reach out to our team for any technical or billing question.'}

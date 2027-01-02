@@ -564,6 +564,18 @@ export default function App() {
   const [future, setFuture] = useState<CVDocument[]>([]);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!topMenuOpen && !downloadMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTopMenuOpen(false);
+        setDownloadMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [topMenuOpen, downloadMenuOpen]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [templatesTab, setTemplatesTab] = useState<TemplateShelfTab>('professions');
   const [linkedinModalOpen, setLinkedinModalOpen] = useState(false);
@@ -3318,7 +3330,7 @@ export default function App() {
                             !paidExportIds.includes(
                               isLetterView ? activeLetter.id : activeDoc.id
                             ) && (
-                              <span className="text-[10px] font-mono text-blue-700">
+                              <span className="text-[10px] font-mono text-blue-700 whitespace-nowrap shrink-0">
                                 {SINGLE_EXPORT_PRICE_FCFA} F
                               </span>
                             )}
@@ -3363,7 +3375,7 @@ export default function App() {
                             !paidExportIds.includes(
                               isLetterView ? activeLetter.id : activeDoc.id
                             ) && (
-                              <span className="text-[10px] font-mono text-blue-700">
+                              <span className="text-[10px] font-mono text-blue-700 whitespace-nowrap shrink-0">
                                 {SINGLE_EXPORT_PRICE_FCFA} F
                               </span>
                             )}
@@ -4984,20 +4996,22 @@ export default function App() {
         )}
         </Suspense>
 
-        {/* Floating Beginner Document Helper Drawer */}
-        <AIAssistantDrawer
-          locale={locale}
-          view={view}
-          cvDoc={activeDoc}
-          letterDoc={activeLetter}
-          onOpenDraftModal={(kind) => setAiDraftModal(kind)}
-          onOpenReviewModal={(tab) =>
-            setAiReviewModal({
-              kind: view === 'letter-editor' || view === 'letter-preview' ? 'letter' : 'cv',
-              tab,
-            })
-          }
-        />
+        {/* Floating Beginner Document Helper Drawer (Landing page only — AppShell & public subpages have built-in Help) */}
+        {!activePublicPage && (
+          <AIAssistantDrawer
+            locale={locale}
+            view={view}
+            cvDoc={activeDoc}
+            letterDoc={activeLetter}
+            onOpenDraftModal={(kind) => setAiDraftModal(kind)}
+            onOpenReviewModal={(tab) =>
+              setAiReviewModal({
+                kind: view === 'letter-editor' || view === 'letter-preview' ? 'letter' : 'cv',
+                tab,
+              })
+            }
+          />
+        )}
 
         {/* About Us, Terms & Conditions, Privacy Policy & Cookie Policy Modal */}
         {legalTab && (
@@ -5054,35 +5068,41 @@ export default function App() {
       </div>
 
       {/* Dedicated Vector Print Sheet */}
-      <div className="hidden print-only-sheet">
-        {printTarget ? (
-          printTarget.type === 'letter' ? (
+      {(Boolean(printTarget) ||
+        view === 'editor' ||
+        view === 'preview' ||
+        view === 'letter-editor' ||
+        view === 'letter-preview') && (
+        <div className="hidden print-only-sheet" aria-hidden="true">
+          {printTarget ? (
+            printTarget.type === 'letter' ? (
+              <CoverLetterPreview
+                letter={printTarget.letter}
+                locale={locale}
+                extractedTemplates={extractedTemplates}
+              />
+            ) : (
+              <CVDocumentPreview
+                doc={printTarget.doc}
+                locale={locale}
+                extractedTemplates={extractedTemplates}
+              />
+            )
+          ) : isLetterView ? (
             <CoverLetterPreview
-              letter={printTarget.letter}
+              letter={activeLetter}
               locale={locale}
               extractedTemplates={extractedTemplates}
             />
           ) : (
             <CVDocumentPreview
-              doc={printTarget.doc}
+              doc={activeDoc}
               locale={locale}
               extractedTemplates={extractedTemplates}
             />
-          )
-        ) : isLetterView ? (
-          <CoverLetterPreview
-            letter={activeLetter}
-            locale={locale}
-            extractedTemplates={extractedTemplates}
-          />
-        ) : (
-          <CVDocumentPreview
-            doc={activeDoc}
-            locale={locale}
-            extractedTemplates={extractedTemplates}
-          />
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

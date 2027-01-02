@@ -75,7 +75,7 @@ export const ExportPaymentModal: React.FC<ExportPaymentModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isFr ? 'Débloquer le téléchargement' : 'Unlock download or print'}
-      className="fixed inset-0 z-50 bg-[#0B2351]/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[85] bg-[#0B2351]/60 backdrop-blur-[2px] text-[#0F244D] [color-scheme:light] flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <div

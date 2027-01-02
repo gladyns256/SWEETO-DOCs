@@ -978,7 +978,7 @@ export const SmartLetterStudioModal: React.FC<SmartLetterStudioModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isFr ? 'Studio Courriers & Lettres IA' : 'Smart Letter Creator'}
-      className="fixed inset-0 z-50 bg-[#F4F7FC] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-[#F4F7FC] text-[#0F244D] [color-scheme:light] flex flex-col overflow-hidden"
     >
       {/* Top Studio Header */}
       <header className="shrink-0 h-14 sm:h-16 px-2.5 sm:px-6 bg-white border-b border-slate-200/85 flex items-center justify-between gap-1.5 sm:gap-2 shadow-2xs">

@@ -1641,7 +1641,7 @@ export const UnlockTemplatesModal: React.FC<UnlockTemplatesModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={heading}
-      className="fixed inset-0 z-50 bg-[#06132E]/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4"
+      className="fixed inset-0 z-[85] bg-[#06132E]/60 backdrop-blur-xs text-[#0F244D] [color-scheme:light] flex items-center justify-center p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div

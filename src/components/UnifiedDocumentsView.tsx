@@ -123,6 +123,16 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
     setSelectedIds([]);
   }, [initialFilter]);
 
+  // Close dropdown menu with Escape
+  React.useEffect(() => {
+    if (!newDocMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNewDocMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [newDocMenuOpen]);
+
   const trashItems = useMemo(() => items.filter((it) => Boolean(it.trashedAt)), [items]);
   const liveItems = useMemo(() => items.filter((it) => !it.trashedAt), [items]);
 
@@ -428,6 +438,7 @@ export const UnifiedDocumentsView: React.FC<UnifiedDocumentsViewProps> = ({
               setSelectMode((v) => !v);
               setSelectedIds([]);
             }}
+            aria-label={isFr ? 'Sélectionner plusieurs documents' : 'Select multiple documents'}
             className={`h-8 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 ${
               selectMode
                 ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300'

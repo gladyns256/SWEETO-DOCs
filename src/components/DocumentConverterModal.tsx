@@ -1076,7 +1076,7 @@ export const DocumentConverterModal: React.FC<DocumentConverterModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={isFr ? 'Convertisseur PDF, Word & Images' : 'PDF, Word & Image Converter'}
-      className="fixed inset-0 z-50 bg-gradient-to-b from-[#F4F8FF] via-[#F8FAFE] to-[#EEF3FB] flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-gradient-to-b from-[#F4F8FF] via-[#F8FAFE] to-[#EEF3FB] text-[#0F244D] [color-scheme:light] flex flex-col overflow-hidden"
     >
       <div className="w-full h-full flex flex-col overflow-hidden">
         {/* Full-Width Deep Midnight Studio Top Bar */}

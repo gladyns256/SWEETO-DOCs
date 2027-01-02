@@ -133,13 +133,29 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
     }
   };
 
-  if (view === 'auth') return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
 
-  const hasWorkspaceBottomNav =
+  if (
+    view === 'auth' ||
+    view === 'editor' ||
+    view === 'preview' ||
+    view === 'letter-editor' ||
+    view === 'letter-preview' ||
     view === 'documents' ||
     view === 'letters' ||
     view === 'library' ||
-    view === 'templates';
+    view === 'templates' ||
+    view === 'profile'
+  ) {
+    return null;
+  }
 
   return (
     <div className="no-print">
@@ -149,9 +165,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
           type="button"
           onClick={() => setOpen(true)}
           aria-label={isFr ? 'Ouvrir l’assistant d’aide' : 'Open help assistant'}
-          className={`fixed z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-lg shadow-blue-600/25 border border-blue-500 transition-all duration-200 hover:-translate-y-0.5 ${
-            hasWorkspaceBottomNav ? 'bottom-[74px] right-[76px]' : 'bottom-4 right-4'
-          }`}
+          className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-lg shadow-blue-600/25 border border-blue-500 transition-all duration-200 hover:-translate-y-0.5"
         >
           <MessageCircleQuestion className="w-4 h-4" />
           <span className="hidden sm:inline">{isFr ? 'Besoin d’aide ?' : 'Need help?'}</span>
@@ -163,9 +177,7 @@ export const AIAssistantDrawer: React.FC<AIAssistantDrawerProps> = ({
         <div
           role="dialog"
           aria-label={isFr ? 'Assistant SWEETO DOCs' : 'SWEETO DOCs Helper'}
-          className={`fixed right-4 z-50 w-[calc(100vw-2rem)] max-w-[360px] h-[520px] max-h-[calc(100vh-5rem)] bg-white rounded-2xl border border-blue-200 shadow-2xl flex flex-col overflow-hidden ${
-            hasWorkspaceBottomNav ? 'bottom-[74px]' : 'bottom-4'
-          }`}
+          className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-[360px] h-[520px] max-h-[calc(100vh-5rem)] bg-white text-[#0F244D] [color-scheme:light] rounded-2xl border border-blue-200 shadow-2xl flex flex-col overflow-hidden"
         >
           <div className="px-4 py-3 bg-[#0F244D] text-white flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">

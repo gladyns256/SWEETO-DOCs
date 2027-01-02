@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23092D64'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='18' fill='white'%3ES%3C/text%3E%3C/svg%3E" />
+    <script>
+      try {
+        if (window.localStorage.getItem('sweeto_theme_v1') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch (e) {}
+    </script>
     <title>SWEETO DOCs — Create, Edit &amp; Print CVs, Word/PDF, Letters, Invoices &amp; ID Photos</title>
     <meta
       name="description"
@@ -55,7 +64,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F6F6F4] text-slate-900 selection:bg-blue-100 selection:text-blue-950">
+  <body class="bg-[#F6F6F4] dark:bg-[#081121] text-slate-900 dark:text-slate-100 selection:bg-blue-100 selection:text-blue-950">
     <div id="root">
       <!-- Semantic crawler fallback replaced automatically when React mounts -->
       <main style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;color:#071738">

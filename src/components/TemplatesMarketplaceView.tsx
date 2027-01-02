@@ -483,7 +483,7 @@ export const TemplatesMarketplaceView: React.FC<TemplatesMarketplaceViewProps> =
                   ? 'Rechercher CV, facture, lettre, mémoire...'
                   : 'Search CVs, invoices, letters, APA...'
               }
-              className="w-full h-11 pl-10 pr-4 rounded-xl bg-white text-[#14233B] text-sm font-medium placeholder:text-slate-400 focus:outline-none shadow-sm"
+              className="w-full h-11 pl-10 pr-4 rounded-xl bg-white dark:bg-slate-900 border border-transparent dark:border-slate-700 text-[#14233B] dark:text-white text-sm font-medium placeholder:text-slate-400 focus:outline-none shadow-sm"
             />
           </div>
           {onOpenTemplateExtractor && (
@@ -578,7 +578,7 @@ export const TemplatesMarketplaceView: React.FC<TemplatesMarketplaceViewProps> =
             value={pricingFilter}
             onChange={(e) => setPricingFilter(e.target.value as 'all' | 'free' | 'pro')}
             aria-label="Filter by price"
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-xs font-bold"
+            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-[#14233B] dark:text-slate-100 text-xs font-bold"
           >
             <option value="all">{isFr ? 'Tous les tarifs' : 'Free & Pro'}</option>
             <option value="free">{isFr ? 'Gratuits uniquement' : 'Free only'}</option>
@@ -589,7 +589,7 @@ export const TemplatesMarketplaceView: React.FC<TemplatesMarketplaceViewProps> =
             value={styleFilter}
             onChange={(e) => setStyleFilter(e.target.value as 'all' | TemplateStyleTag)}
             aria-label="Filter by style"
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-xs font-bold"
+            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-[#14233B] dark:text-slate-100 text-xs font-bold"
           >
             <option value="all">{isFr ? 'Tous les styles' : 'All styles'}</option>
             <option value="Modern">{isFr ? 'Moderne' : 'Modern'}</option>
@@ -615,14 +615,14 @@ export const TemplatesMarketplaceView: React.FC<TemplatesMarketplaceViewProps> =
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-slate-500">
+          <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
             {filteredTemplates.length} {isFr ? 'résultat(s)' : 'template(s)'}
           </span>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'popular' | 'recent' | 'az')}
             aria-label="Sort templates"
-            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-xs font-bold"
+            className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F5F7FB] dark:bg-slate-950 text-[#14233B] dark:text-slate-100 text-xs font-bold"
           >
             <option value="popular">{isFr ? 'Plus populaires' : 'Most popular'}</option>
             <option value="recent">{isFr ? 'Récemment ajoutés' : 'Recently added'}</option>
