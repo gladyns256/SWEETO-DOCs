@@ -64,7 +64,9 @@ import {
 } from '../utils/documentEditor';
 import {
   detectScannedWords,
+  extractNativePdfTextBoxes,
   OcrWordBox,
+  sampleInkColorInsideBox,
   samplePaperColorAroundBox,
 } from '../utils/scannedOcr';
 import { DocumentAICopilotPanel } from './DocumentAICopilotPanel';
@@ -250,7 +252,10 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [overlays, setOverlays] = useState<PdfPageOverlay[]>([]);
+  const [pdfOverlayHistory, setPdfOverlayHistory] = useState<PdfPageOverlay[][]>([]);
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
+  const [editingOverlayId, setEditingOverlayId] = useState<string | null>(null);
+  const [hoveredWordId, setHoveredWordId] = useState<string | null>(null);
   const [activeTextColor, setActiveTextColor] = useState<string>('#0F172A');
   const [activeHighlightColor, setActiveHighlightColor] = useState<string>('#FDE047');
 
@@ -310,6 +315,22 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
   } | null>(null);
   const [isPanningPdf, setIsPanningPdf] = useState(false);
   const textInspectorInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const pushPdfOverlayHistory = useCallback((snapshot: PdfPageOverlay[]) => {
+    setPdfOverlayHistory((prev) => [...prev.slice(-24), snapshot.map((o) => ({ ...o }))]);
+  }, []);
+
+  const handlePdfUndo = useCallback(() => {
+    setPdfOverlayHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setOverlays(last);
+      setEditingOverlayId(null);
+      setSelectedOverlayId(null);
+      return prev.slice(0, -1);
+    });
+  }, []);
 
   const wordUploadRef = useRef<HTMLInputElement | null>(null);
   const pdfUploadRef = useRef<HTMLInputElement | null>(null);
@@ -467,23 +488,73 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         if (rendered.length === 0) {
           throw new Error(isFr ? 'Aucune page détectée.' : 'No pages found in this file.');
         }
+        // Extract embedded native PDF text boxes immediately (<150ms) so every text line is directly click-to-edit!
+        let initialTextBoxes: Record<number, OcrWordBox[]> = {};
+        if (!isImageFile) {
+          initialTextBoxes = await extractNativePdfTextBoxes(bytes);
+        }
+        const totalNativeCount = Object.values(initialTextBoxes).reduce(
+          (sum, list) => sum + list.length,
+          0
+        );
+
         setPdfFile(file);
         setPdfBytes(bytes);
         setPdfPages(rendered);
         setPdfPageOrder(rendered.map((_, i) => i));
         setPageRotations({});
-        setOcrWordsByPage({});
+        setOcrWordsByPage(initialTextBoxes);
+        setPdfOverlayHistory([]);
         setPdfZoom(1);
         setActiveOrderPos(0);
         setOverlays([]);
         setSelectedOverlayId(null);
-        setPdfTool('text');
+        setEditingOverlayId(null);
+        setHoveredWordId(null);
+        setPdfTool('select');
         setViewMode('pdf');
-        setSuccessMsg(
-          isFr
-            ? `${file.name} prêt ! Cliquez sur la page pour écrire, signer, insérer une photo ou lancer « Éditer texte scanné (OCR) ».`
-            : `${file.name} ready! Click anywhere to type, sign, insert a photo, or run "Edit Scanned Text (OCR)".`
-        );
+
+        if (totalNativeCount > 0) {
+          setSuccessMsg(
+            isFr
+              ? `${file.name} prêt (${totalNativeCount} zones de texte détectées) ! Cliquez directement sur n’importe quel texte pour le modifier sur place.`
+              : `${file.name} ready (${totalNativeCount} editable text lines detected)! Click directly on any text on the page to edit it in place.`
+          );
+        } else {
+          // Flattened / scanned PDF or image -> auto-run fast browser OCR on page 1 in background so text becomes click-to-edit automatically!
+          const firstPage = rendered[0];
+          setSuccessMsg(
+            isFr
+              ? `${file.name} ouvert — analyse automatique du texte scanné (OCR) en cours pour le rendre modifiable...`
+              : `${file.name} opened — automatically scanning text (OCR) so you can click any word to edit it...`
+          );
+          if (firstPage) {
+            setOcrRunning(true);
+            setOcrProgress(8);
+            void detectScannedWords(
+              firstPage.dataUrl,
+              firstPage.width,
+              firstPage.height,
+              (pct) => setOcrProgress(pct)
+            )
+              .then((words) => {
+                setOcrWordsByPage((prev) => ({ ...prev, 0: words }));
+                if (words.length > 0) {
+                  setSuccessMsg(
+                    isFr
+                      ? `${words.length} zones de texte détectées ! Cliquez directement sur n’importe quel texte pour le modifier sur place.`
+                      : `${words.length} text areas ready! Click directly on any word or number on the page to edit it.`
+                  );
+                }
+              })
+              .catch(() => {
+                // User can still use Whiteout / Add Text or retry OCR
+              })
+              .finally(() => {
+                setOcrRunning(false);
+              });
+          }
+        }
       } catch (err) {
         setError(
           err instanceof Error
@@ -748,14 +819,19 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(pageImg, 0, 0, w, h);
 
-    // Draw subtle clickable OCR word outlines if OCR scan was run on this page
+    // Draw subtle clickable PDF/OCR text outlines (crisp highlight on hover so users see text is directly editable!)
     const ocrWords = ocrWordsByPage[activeOriginalPageIndex] || [];
     if (ocrWords.length > 0) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.06)';
-      ctx.lineWidth = Math.max(1, w / 900);
       for (const word of ocrWords) {
+        const isHovered = word.id === hoveredWordId;
+        ctx.strokeStyle = isHovered
+          ? 'rgba(37, 99, 235, 0.9)'
+          : 'rgba(37, 99, 235, 0.18)';
+        ctx.fillStyle = isHovered
+          ? 'rgba(37, 99, 235, 0.13)'
+          : 'rgba(37, 99, 235, 0.03)';
+        ctx.lineWidth = isHovered ? Math.max(1.8, w / 550) : Math.max(1, w / 1000);
         ctx.fillRect(word.x * w, word.y * h, word.width * w, word.height * h);
         ctx.strokeRect(word.x * w, word.y * h, word.width * w, word.height * h);
       }
@@ -807,6 +883,11 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         if (item.bgColorHex) {
           ctx.fillStyle = item.bgColorHex;
           ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+        }
+        // When actively editing inline on the page, skip drawing duplicate canvas text
+        if (item.id === editingOverlayId) {
+          ctx.restore();
+          continue;
         }
         // Scale font proportionally to canvas width vs standard 595pt page
         const ptScale = w / 595;
@@ -865,7 +946,15 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         ctx.restore();
       }
     }
-  }, [activePageOverlays, selectedOverlayId, isFr, ocrWordsByPage, activeOriginalPageIndex]);
+  }, [
+    activePageOverlays,
+    selectedOverlayId,
+    editingOverlayId,
+    hoveredWordId,
+    isFr,
+    ocrWordsByPage,
+    activeOriginalPageIndex,
+  ]);
 
   // Reload HTMLImageElement when active PDF page changes
   useEffect(() => {
@@ -927,7 +1016,15 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       );
 
     if (hit) {
+      const wasAlreadySelected = hit.id === selectedOverlayId;
       setSelectedOverlayId(hit.id);
+      if (hit.kind === 'text' && wasAlreadySelected) {
+        setEditingOverlayId(hit.id);
+        setTimeout(() => inlineInputRef.current?.focus(), 20);
+        return;
+      }
+      setEditingOverlayId(null);
+      pushPdfOverlayHistory(overlays);
       dragRef.current = {
         overlayId: hit.id,
         mode: 'move',
@@ -941,24 +1038,29 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       return;
     }
 
-    // Check hit on an OCR-detected scanned word -> seamlessly sample surrounding paper shade & edit in place!
+    // Check hit on a native PDF text line or OCR-detected word -> seamlessly match paper + ink color & edit inline on the page!
     const ocrWords = ocrWordsByPage[activeOriginalPageIndex] || [];
     const hitWord = ocrWords.find(
       (word) =>
-        nx >= word.x &&
-        nx <= word.x + word.width &&
-        ny >= word.y &&
-        ny <= word.y + word.height
+        nx >= word.x - 0.004 &&
+        nx <= word.x + word.width + 0.004 &&
+        ny >= word.y - 0.004 &&
+        ny <= word.y + word.height + 0.004
     );
     if (hitWord && (pdfTool === 'select' || pdfTool === 'text')) {
       const pageImg = pdfPageImgRef.current;
       const sampledPaper = pageImg
         ? samplePaperColorAroundBox(pageImg, hitWord.x, hitWord.y, hitWord.width, hitWord.height)
         : '#FFFFFF';
+      const sampledInk = pageImg
+        ? sampleInkColorInsideBox(pageImg, hitWord.x, hitWord.y, hitWord.width, hitWord.height)
+        : activeTextColor;
       const pagePixelH = pageImg?.naturalHeight || 1120;
       const pagePixelW = pageImg?.naturalWidth || 794;
       const wordPxH = hitWord.height * pagePixelH;
-      const matchedPt = Math.max(8, Math.min(28, Math.round((wordPxH / (pagePixelW / 595)) * 0.78)));
+      const matchedPt = hitWord.fontSizePt
+        ? Math.max(8, Math.min(36, hitWord.fontSizePt))
+        : Math.max(8, Math.min(32, Math.round((wordPxH / (pagePixelW / 595)) * 0.78)));
       const id = createBlockId();
       const ocrOverlay: PdfPageOverlay = {
         id,
@@ -966,26 +1068,29 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         kind: 'text',
         x: hitWord.x,
         y: hitWord.y,
-        width: Math.max(hitWord.width, 0.14),
-        height: Math.max(hitWord.height, 0.024),
+        width: Math.max(hitWord.width + 0.02, 0.14),
+        height: Math.max(hitWord.height + 0.004, 0.024),
         text: hitWord.text,
         fontSize: matchedPt,
-        bold: false,
-        colorHex: activeTextColor,
+        bold: Boolean(hitWord.bold),
+        colorHex: sampledInk,
         bgColorHex: sampledPaper,
       };
+      pushPdfOverlayHistory(overlays);
       setOverlays((prev) => [...prev, ocrOverlay]);
       setSelectedOverlayId(id);
+      setEditingOverlayId(id);
       setPdfTool('select');
       setTimeout(() => {
-        textInspectorInputRef.current?.focus();
-        textInspectorInputRef.current?.select();
-      }, 30);
+        inlineInputRef.current?.focus();
+        inlineInputRef.current?.select();
+      }, 25);
       return;
     }
 
-    // If Select tool and clicked empty canvas, deselect and allow drag-to-pan scrolling of the document!
+    // If Select tool and clicked empty canvas, close inline edit & allow drag-to-pan scrolling of the document!
     if (pdfTool === 'select') {
+      setEditingOverlayId(null);
       setSelectedOverlayId(null);
       const scroller = pdfScrollRef.current;
       if (scroller) {
@@ -1000,7 +1105,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       return;
     }
 
-    // Create a new element at the clicked point
+    // Create a new element at the clicked point (for Add Text: open EMPTY inline editor & switch back to Select so it never spams "New text"!)
     const id = createBlockId();
     let newOverlay: PdfPageOverlay;
     if (pdfTool === 'text') {
@@ -1010,9 +1115,9 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         kind: 'text',
         x: Math.min(0.68, nx),
         y: Math.min(0.92, ny),
-        width: 0.3,
-        height: 0.055,
-        text: isFr ? 'Nouveau texte' : 'New text',
+        width: 0.28,
+        height: 0.045,
+        text: '',
         fontSize: 13,
         bold: false,
         colorHex: activeTextColor,
@@ -1040,6 +1145,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       };
     }
 
+    pushPdfOverlayHistory(overlays);
     setOverlays((prev) => [...prev, newOverlay]);
     setSelectedOverlayId(id);
 
@@ -1056,10 +1162,11 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
         origH: newOverlay.height,
       };
     } else if (pdfTool === 'text') {
+      setEditingOverlayId(id);
+      setPdfTool('select');
       setTimeout(() => {
-        textInspectorInputRef.current?.focus();
-        textInspectorInputRef.current?.select();
-      }, 30);
+        inlineInputRef.current?.focus();
+      }, 25);
     }
   };
 
@@ -1074,8 +1181,25 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
       return;
     }
     const drag = dragRef.current;
-    if (!drag) return;
     const { nx, ny } = getNormalizedCanvasPoint(e);
+    if (!drag) {
+      // Hover detection over clickable PDF / OCR text lines
+      if (pdfTool === 'select' || pdfTool === 'text') {
+        const ocrWords = ocrWordsByPage[activeOriginalPageIndex] || [];
+        const hovered = ocrWords.find(
+          (w) =>
+            nx >= w.x - 0.004 &&
+            nx <= w.x + w.width + 0.004 &&
+            ny >= w.y - 0.004 &&
+            ny <= w.y + w.height + 0.004
+        );
+        const nextId = hovered?.id || null;
+        if (nextId !== hoveredWordId) setHoveredWordId(nextId);
+      } else if (hoveredWordId !== null) {
+        setHoveredWordId(null);
+      }
+      return;
+    }
     const dx = nx - drag.startNormX;
     const dy = ny - drag.startNormY;
 
@@ -2194,6 +2318,35 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     <ZoomIn className="w-3.5 h-3.5" />
                   </button>
                 </div>
+
+                {pdfOverlayHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handlePdfUndo}
+                    title={isFr ? 'Annuler la dernière modification' : 'Undo last edit'}
+                    className="h-8 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[#0F244D] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                  >
+                    <Undo2 className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="hidden md:inline">{isFr ? 'Annuler' : 'Undo'}</span>
+                  </button>
+                )}
+
+                {overlays.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pushPdfOverlayHistory(overlays);
+                      setOverlays([]);
+                      setSelectedOverlayId(null);
+                      setEditingOverlayId(null);
+                    }}
+                    title={isFr ? 'Effacer toutes les retouches' : 'Clear all edits'}
+                    className="h-8 px-2 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden md:inline">{isFr ? 'Effacer' : 'Clear'}</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -2540,7 +2693,7 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                       ? `rotate(${pageRotations[activeOriginalPageIndex]}deg)`
                       : undefined,
                   }}
-                  className="shrink-0 bg-white shadow-xl border border-slate-200 rounded-xs transition-[width]"
+                  className="relative shrink-0 bg-white shadow-xl border border-slate-200 rounded-xs transition-[width]"
                 >
                   <canvas
                     ref={pdfCanvasRef}
@@ -2548,14 +2701,73 @@ export const DocumentEditorModal: React.FC<DocumentEditorModalProps> = ({
                     onPointerMove={handlePdfCanvasPointerMove}
                     onPointerUp={handlePdfCanvasPointerUp}
                     onPointerCancel={handlePdfCanvasPointerUp}
+                    onPointerLeave={() => {
+                      if (hoveredWordId !== null) setHoveredWordId(null);
+                    }}
                     className={`block w-full h-auto touch-none ${
-                      pdfTool === 'select'
+                      hoveredWordId
+                        ? 'cursor-text'
+                        : pdfTool === 'select'
                         ? isPanningPdf
                           ? 'cursor-grabbing'
                           : 'cursor-grab'
                         : 'cursor-crosshair'
                     }`}
                   />
+
+                  {/* Live Inline On-Canvas Text Editor (type directly on top of any PDF word!) */}
+                  {editingOverlayId &&
+                    (() => {
+                      const activeEdit = activePageOverlays.find(
+                        (o) => o.id === editingOverlayId && o.kind === 'text'
+                      );
+                      if (!activeEdit) return null;
+                      const canvasW = pdfCanvasRef.current?.clientWidth || 780;
+                      const fontPx = Math.max(10, Math.round(((activeEdit.fontSize ?? 13) * canvasW) / 595));
+                      return (
+                        <textarea
+                          ref={inlineInputRef}
+                          value={activeEdit.text || ''}
+                          placeholder={isFr ? 'Tapez ici...' : 'Type here...'}
+                          onChange={(e) =>
+                            updateOverlay(activeEdit.id, { text: e.target.value })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault();
+                              if (!(activeEdit.text || '').trim() && !activeEdit.bgColorHex) {
+                                deleteOverlay(activeEdit.id);
+                              }
+                              setEditingOverlayId(null);
+                            } else if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              if (!(activeEdit.text || '').trim() && !activeEdit.bgColorHex) {
+                                deleteOverlay(activeEdit.id);
+                              }
+                              setEditingOverlayId(null);
+                            }
+                          }}
+                          onBlur={() => {
+                            if (!(activeEdit.text || '').trim() && !activeEdit.bgColorHex) {
+                              deleteOverlay(activeEdit.id);
+                            }
+                            setEditingOverlayId(null);
+                          }}
+                          style={{
+                            left: `${activeEdit.x * 100}%`,
+                            top: `${activeEdit.y * 100}%`,
+                            width: `${Math.max(activeEdit.width * 100, 14)}%`,
+                            minHeight: `${Math.max(activeEdit.height * 100, 3)}%`,
+                            fontSize: `${fontPx}px`,
+                            lineHeight: 1.2,
+                            fontWeight: activeEdit.bold ? 700 : 500,
+                            color: activeEdit.colorHex || '#0F172A',
+                            backgroundColor: activeEdit.bgColorHex || 'rgba(255,255,255,0.95)',
+                          }}
+                          className="absolute z-20 px-1 py-0.5 rounded-xs border-2 border-blue-600 shadow-lg focus:outline-none resize-none overflow-hidden font-sans"
+                        />
+                      );
+                    })()}
                 </div>
               </div>
             </div>
